@@ -1,0 +1,6 @@
+@GIDataBackend_HostAddress = http://localhost:5245
+
+GET {{GIDataBackend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

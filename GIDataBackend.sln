@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GIDataBackend", "GIDataBackend\GIDataBackend.csproj", "{ADA6EE02-B1F0-E3BD-AA6F-BDC0E1AFC213}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{ADA6EE02-B1F0-E3BD-AA6F-BDC0E1AFC213}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ADA6EE02-B1F0-E3BD-AA6F-BDC0E1AFC213}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ADA6EE02-B1F0-E3BD-AA6F-BDC0E1AFC213}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ADA6EE02-B1F0-E3BD-AA6F-BDC0E1AFC213}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {3E5CFCA3-D5ED-4A49-9B9C-E9F2D6EA5ECE}
+	EndGlobalSection
+EndGlobal
