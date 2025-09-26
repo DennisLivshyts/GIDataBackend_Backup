@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using GIDataBackend.Data;
 using GIDataBackend.Models;
+using System.Linq;
+using System.IO;
+using System.Collections.Generic;
 
 namespace GIDataBackend.Services
 {
@@ -98,6 +101,40 @@ namespace GIDataBackend.Services
             return await _context.GIDataReports
                 .Where(r => r.Facility == facility)
                 .ToListAsync();
+        }
+
+        public async Task<IEnumerable<PdfInfo>> GetPdfsForProcedureAsync(int procedureId)
+        {
+            var report = await _context.GIDataReports.FindAsync(procedureId);
+            if (report == null) return Enumerable.Empty<PdfInfo>();
+
+            // Build EF-compatible OR-style where clause combining heuristics
+            var dbPath = !string.IsNullOrWhiteSpace(report.ImageDirectory) ? report.ImageDirectory.Trim() : null;
+            var mrn = !string.IsNullOrWhiteSpace(report.MRN) ? report.MRN.Trim() : null;
+            var ln = !string.IsNullOrWhiteSpace(report.LastName) ? report.LastName.Trim() : null;
+            DateTime? d = report.ExamDate?.Date;
+
+            // If no heuristics available, return empty
+            if (dbPath == null && mrn == null && ln == null && !d.HasValue)
+            {
+                return Enumerable.Empty<PdfInfo>();
+            }
+
+            var matched = await _context.GIDataPdfs.Where(p =>
+                (dbPath != null && (p.PdfDirectory.Contains(dbPath) || dbPath.Contains(p.PdfDirectory)))
+                || (mrn != null && p.MRN != null && (p.MRN == mrn || p.MRN.Contains(mrn)))
+                || (d.HasValue && p.ExamDate.HasValue && p.ExamDate.Value.Date == d.Value)
+                || (ln != null && p.LastName != null && (p.LastName == ln || p.LastName.Contains(ln)))
+            ).ToListAsync();
+
+            var results = matched.Select(p => new PdfInfo
+            {
+                Title = p.PDFSource ?? Path.GetFileName(p.PdfDirectory),
+                FileName = Path.GetFileName(p.PdfDirectory),
+                Path = p.PdfDirectory
+            }).ToList();
+
+            return results;
         }
     }
 }

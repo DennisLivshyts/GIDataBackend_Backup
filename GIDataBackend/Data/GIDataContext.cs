@@ -11,6 +11,7 @@ namespace GIDataBackend.Data
 
         public DbSet<GIDataReport> GIDataReports { get; set; }
         public DbSet<User> Users { get; set; }
+    public DbSet<GIDataBackend.Models.GIDataPdf> GIDataPdfs { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -56,6 +57,13 @@ namespace GIDataBackend.Data
                 entity.Property(u => u.Email).HasMaxLength(256);
                 entity.Property(u => u.Title).HasMaxLength(128);
                 entity.Property(u => u.IsAdmin).HasDefaultValue(false);
+            });
+            // Map PDFs table
+            modelBuilder.Entity<GIDataBackend.Models.GIDataPdf>(entity =>
+            {
+                entity.ToTable("tbl_GIData_PDFs");
+                entity.HasKey(e => e.PdfDirectory);
+                entity.Property(e => e.PdfDirectory).HasColumnName("PDF_Directory");
             });
             
         }
