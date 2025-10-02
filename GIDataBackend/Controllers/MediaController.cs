@@ -283,35 +283,63 @@ namespace GIDataBackend.Controllers
         [HttpGet("image/legacy")]
         public IActionResult GetImageLegacy([FromQuery] string filePath)
         {
-            if (string.IsNullOrWhiteSpace(filePath)) return BadRequest();
-
-            // filePath may be a DB/UNC path; resolve the local filesystem path the same way
-            var dir = ResolveLocalPath(filePath);
-            if (string.IsNullOrWhiteSpace(dir)) return NotFound();
-
-            // If filePath originally contained filename, try to use it
-            var filename = Path.GetFileName(filePath);
-            var fullPath = Path.Combine(dir, filename);
-
-            if (!System.IO.File.Exists(fullPath))
+            if (string.IsNullOrWhiteSpace(filePath))
             {
-                // Try a direct path (maybe filePath was already local)
-                if (System.IO.File.Exists(filePath)) fullPath = filePath;
-                else
+                return BadRequest("filePath is required");
+            }
+
+            var decoded = Uri.UnescapeDataString(filePath);
+            _logger?.LogInformation("GetImageLegacy called with path: {Path}", decoded);
+
+            string candidate = null;
+
+            // If the decoded path is already an absolute path and exists, use it
+            if (Path.IsPathRooted(decoded) && System.IO.File.Exists(decoded))
+            {
+                candidate = decoded;
+            }
+            else
+            {
+                // Strip a leading server prefix if present (e.g. \\MBENDOWAP001\)
+                var clean = decoded;
+                if (clean.StartsWith("\\\\MBENDOWAP001\\", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Try case-insensitive match
-                    if (Directory.Exists(dir))
+                    clean = clean.Substring("\\\\MBENDOWAP001\\".Length);
+                }
+                else if (clean.StartsWith("//MBENDOWAP001/", StringComparison.OrdinalIgnoreCase))
+                {
+                    clean = clean.Substring("//MBENDOWAP001/".Length);
+                }
+
+                // Try resolving via configured base paths
+                var resolved = ResolveLocalPath(clean, forVideo: false);
+                if (!string.IsNullOrWhiteSpace(resolved))
+                {
+                    // If resolved points to a file, use it
+                    if (System.IO.File.Exists(resolved))
                     {
-                        var files = Directory.EnumerateFiles(dir);
-                        var match = files.FirstOrDefault(f => string.Equals(Path.GetFileName(f), filename, StringComparison.OrdinalIgnoreCase));
-                        if (!string.IsNullOrEmpty(match)) fullPath = match;
+                        candidate = resolved;
+                    }
+                    else
+                    {
+                        // If resolved is a directory, try to find the filename within
+                        var filename = Path.GetFileName(decoded);
+                        if (!string.IsNullOrWhiteSpace(filename) && Directory.Exists(resolved))
+                        {
+                            var match = Directory.EnumerateFiles(resolved).FirstOrDefault(f => string.Equals(Path.GetFileName(f), filename, StringComparison.OrdinalIgnoreCase));
+                            if (!string.IsNullOrEmpty(match)) candidate = match;
+                        }
                     }
                 }
             }
 
-            if (!System.IO.File.Exists(fullPath)) return NotFound();
+            if (string.IsNullOrWhiteSpace(candidate) || !System.IO.File.Exists(candidate))
+            {
+                _logger?.LogWarning("GetImageLegacy: file not found for path {Path}", filePath);
+                return NotFound();
+            }
 
-            var ext = Path.GetExtension(fullPath)?.ToLowerInvariant();
+            var ext = Path.GetExtension(candidate)?.ToLowerInvariant();
             string contentType = ext switch
             {
                 ".jpg" or ".jpeg" => "image/jpeg",
@@ -322,10 +350,9 @@ namespace GIDataBackend.Controllers
                 _ => "application/octet-stream"
             };
 
-            var bytes = System.IO.File.ReadAllBytes(fullPath);
+            var bytes = System.IO.File.ReadAllBytes(candidate);
             return File(bytes, contentType);
         }
-
         // GET: api/media/pdfs/{procedureId}
         [HttpGet("pdfs/{procedureId}")]
         public async Task<IActionResult> GetPdfsForProcedure(int procedureId)
@@ -333,9 +360,9 @@ namespace GIDataBackend.Controllers
             try
             {
                 var report = await _giDataService.GetReportByIdAsync(procedureId);
-                if (report == null || string.IsNullOrWhiteSpace(report.ImageDirectory) && string.IsNullOrWhiteSpace(report.VideoDirectory))
+                if (report == null)
                 {
-                    _logger.LogWarning("No media directory found for procedure {Id}", procedureId);
+                    _logger.LogWarning("No report found for procedure {Id}", procedureId);
                     return NotFound(new { pdfs = Array.Empty<object>() });
                 }
 
@@ -343,57 +370,38 @@ namespace GIDataBackend.Controllers
                 // Try to query the GIDataPdfs table if available via the service.
                 // As a fallback, look for PDFs under the report.ImageDirectory/VideoDirectory directory mapping.
 
-                // First, try to get DB-driven PDF metadata from the service
-                try
+                // Prefer PDF_Directory and PDF_FileName stored on the report itself
+                var dbPath = report.PDFDirectory ?? report.ImageDirectory ?? report.VideoDirectory;
+                var explicitFileName = report.PDFFileName;
+
+                // If the report explicitly lists a PDF filename and directory, return that single result
+                if (!string.IsNullOrWhiteSpace(dbPath) && !string.IsNullOrWhiteSpace(explicitFileName))
                 {
-                    var pdfRows = await _giDataService.GetPdfsForProcedureAsync(procedureId);
-                    if (pdfRows != null && pdfRows.Any())
+                    var hostBase = $"{Request.Scheme}://{Request.Host.Value}";
+                    string url;
+                    // If the stored path is an absolute/UNC path, use pdf-by-path so server resolves it directly
+                    if (dbPath.StartsWith("\\\\") || dbPath.StartsWith("//") || Path.IsPathRooted(dbPath))
                     {
-                        // Map to objects with a usable URL if possible
-                        var hostBase = $"{Request.Scheme}://{Request.Host.Value}";
-                        var mapped = pdfRows.Select(p =>
-                        {
-                            string? url = null;
-                                // If the DB row contains a full/UNC path, prefer the path-based endpoint so
-                                // the server will try the absolute/UNC path directly rather than mapping
-                                // via the procedure's ImageDirectory. This avoids incorrect URLs that
-                                // include the procedureId when the file lives at a shared UNC location.
-                                if (!string.IsNullOrWhiteSpace(p.Path) && (p.Path.StartsWith("\\\\") || p.Path.StartsWith("//") || Path.IsPathRooted(p.Path)))
-                                {
-                                    var encoded = Uri.EscapeDataString(p.Path);
-                                    url = $"{hostBase}/api/media/pdf-by-path?procedureId={procedureId}&path={encoded}";
-                                }
-                                else if (!string.IsNullOrWhiteSpace(p.FileName))
-                                {
-                                    // If FileName exists, prefer the procedure-scoped endpoint which will
-                                    // resolve the file under the procedure's configured directory.
-                                    url = $"{hostBase}/api/media/pdf/{procedureId}/{Uri.EscapeDataString(p.FileName)}";
-                                }
-                                else if (!string.IsNullOrWhiteSpace(p.Path))
-                                {
-                                    // Fall back to path-based endpoint for any other stored path
-                                    var encoded = Uri.EscapeDataString(p.Path);
-                                    url = $"{hostBase}/api/media/pdf-by-path?procedureId={procedureId}&path={encoded}";
-                                }
-
-                            return new
-                            {
-                                title = p.Title,
-                                fileName = p.FileName,
-                                path = p.Path,
-                                url
-                            };
-                        }).ToList();
-                        return Ok(new { pdfs = mapped });
+                        var encoded = Uri.EscapeDataString(Path.Combine(dbPath, explicitFileName));
+                        url = $"{hostBase}/api/media/pdf-by-path?procedureId={procedureId}&path={encoded}";
                     }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogDebug(ex, "GetPdfsForProcedure: GIDataService did not return DB rows or failed");
-                }
+                    else
+                    {
+                        url = $"{hostBase}/api/media/pdf/{procedureId}/{Uri.EscapeDataString(explicitFileName)}";
+                    }
 
-                // Fallback: map the report's PDF directory (try ImageDirectory then VideoDirectory)
-                var dbPath = report.ImageDirectory ?? report.VideoDirectory ?? report.Facility;
+                    return Ok(new
+                    {
+                        pdfs = new[] {
+                            new {
+                                title = explicitFileName,
+                                fileName = explicitFileName,
+                                path = dbPath,
+                                url
+                            }
+                        }
+                    });
+                }
                 if (string.IsNullOrWhiteSpace(dbPath))
                 {
                     _logger.LogWarning("GetPdfsForProcedure: No PDF directory configured for procedure {Id}", procedureId);
@@ -443,17 +451,39 @@ namespace GIDataBackend.Controllers
                     return NotFound();
                 }
 
-                // Try to resolve from ImageDirectory / VideoDirectory fields or any PDF path
-                var dbPath = report.ImageDirectory ?? report.VideoDirectory ?? string.Empty;
+                // Prefer PDF_Directory on the report. Fall back to ImageDirectory/VideoDirectory
+                var dbPath = report.PDFDirectory ?? report.ImageDirectory ?? report.VideoDirectory ?? string.Empty;
                 var dir = ResolveLocalPath(dbPath);
+
+                var decoded = Uri.UnescapeDataString(fileName ?? string.Empty);
+
+                // If ResolveLocalPath returned a path that points directly to a file (common when
+                // PDFDirectory contains the full UNC including filename), serve that file directly
+                // rather than treating the resolved path as a directory and combining fileName again.
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(dir) && System.IO.File.Exists(dir))
+                    {
+                        _logger.LogInformation("GetPdf: Resolved path is a file. Serving directly: {Dir}", dir);
+                        var fileStreamDirect = new FileStream(dir, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        if (!_contentTypeProvider.TryGetContentType(dir, out var contentTypeDirect) || string.IsNullOrWhiteSpace(contentTypeDirect))
+                        {
+                            contentTypeDirect = "application/pdf";
+                        }
+                        return File(fileStreamDirect, contentTypeDirect, Path.GetFileName(dir));
+                    }
+                }
+                catch (UnauthorizedAccessException uaEx)
+                {
+                    _logger.LogError(uaEx, "GetPdf: Unauthorized access to resolved file {Dir}", dir);
+                    return StatusCode(500, "Unauthorized to access PDF file");
+                }
 
                 if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
                 {
                     _logger.LogWarning("GetPdf: Resolved directory is invalid for procedure {ProcedureId}: {Dir}", procedureId, dir);
                     return NotFound();
                 }
-
-                var decoded = Uri.UnescapeDataString(fileName ?? string.Empty);
                 _logger.LogInformation("GetPdf: procedure={ProcedureId} requestedFile='{FileName}' decoded='{Decoded}' dbPath='{DbPath}' resolvedDir='{Dir}'", procedureId, fileName, decoded, dbPath, dir);
 
                 string? candidateFullPath = null;
@@ -716,6 +746,70 @@ namespace GIDataBackend.Controllers
             {
                 _logger.LogError(ex, "Error finding video files for path {DatabasePath}", request.DatabasePath);
                 return StatusCode(500, $"Error finding video files: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// DEBUG: Resolve DB path and report candidate filesystem paths and file existence.
+        /// GET: api/media/debug-resolve?procedureId=472010
+        /// or GET: api/media/debug-resolve?path={encodedDbPath}
+        /// </summary>
+        [HttpGet("debug-resolve")]
+    public async Task<IActionResult> DebugResolve([FromQuery] int? procedureId, [FromQuery] string? path = null)
+        {
+            try
+            {
+        string? dbPath = path;
+        object? reportInfo = null;
+
+                if (procedureId.HasValue)
+                {
+                    var report = await _giDataService.GetReportByIdAsync(procedureId.Value);
+                    if (report == null) return NotFound(new { error = "report not found" });
+                    reportInfo = new
+                    {
+                        report.ProcedureID,
+                        report.PDFDirectory,
+                        report.PDFFileName,
+                        report.ImageDirectory,
+                        report.VideoDirectory,
+                        report.MRN,
+                        report.LastName,
+                        report.ExamDate
+                    };
+
+                    if (string.IsNullOrWhiteSpace(dbPath)) dbPath = report.PDFDirectory ?? report.ImageDirectory ?? report.VideoDirectory;
+                }
+
+                if (string.IsNullOrWhiteSpace(dbPath)) return BadRequest(new { error = "path or procedureId is required" });
+
+                var resolved = ResolveLocalPath(dbPath, forVideo: false);
+                var exists = !string.IsNullOrWhiteSpace(resolved) && (System.IO.File.Exists(resolved) || Directory.Exists(resolved));
+
+                var sampleFiles = new string[0];
+                if (!string.IsNullOrWhiteSpace(resolved) && Directory.Exists(resolved))
+                {
+                    sampleFiles = Directory.EnumerateFiles(resolved).Take(25).Select(f => Path.GetFileName(f)).ToArray();
+                }
+
+                return Ok(new
+                {
+                    requestPath = dbPath,
+                    resolved,
+                    exists,
+                    sampleFiles,
+                    report = reportInfo,
+                    mediaSettings = new {
+                        basePath = _mediaSettings.BasePath,
+                        imageBasePath = _mediaSettings.ImageBasePath,
+                        videoBasePath = _mediaSettings.VideoBasePath
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "DebugResolve failed");
+                return StatusCode(500, new { error = ex.Message });
             }
         }
     }

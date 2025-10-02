@@ -17,11 +17,15 @@ namespace GIDataBackend.DTOs
         public string? Report { get; set; }
         public string? VideoDirectory { get; set; }
         public int? VideoCount { get; set; }
-        public string? Facility { get; set; }
-        public string? ImageFound { get; set; }  // Changed from bool to string
-        public string? VideoFound { get; set; }  // Changed from bool to string
-        public string? PDFFound { get; set; }    // Changed from bool to string
-        public string? InfoFileFound { get; set; }  // Changed from bool to string
+    public string? Facility { get; set; }
+        public bool? ImageFound { get; set; }
+        public bool? VideoFound { get; set; }
+        public bool? PDFFound { get; set; }
+        public bool? InfoFileFound { get; set; }
+        public string? PDFDirectory { get; set; }
+        public string? PDFFileName { get; set; }
+        public string? Department { get; set; }
+        public string? Impressions { get; set; }
     }
 
     public class CreateGIDataReportDto
@@ -40,11 +44,15 @@ namespace GIDataBackend.DTOs
         public string? Report { get; set; }
         public string? VideoDirectory { get; set; }
         public int? VideoCount { get; set; }
-        public string? Facility { get; set; }
-        public string? ImageFound { get; set; }  // Changed from bool to string
-        public string? VideoFound { get; set; }  // Changed from bool to string
-        public string? PDFFound { get; set; }    // Changed from bool to string
-        public string? InfoFileFound { get; set; }  // Changed from bool to string
+    public string? Facility { get; set; }
+        public bool? ImageFound { get; set; }
+        public bool? VideoFound { get; set; }
+        public bool? PDFFound { get; set; }
+        public bool? InfoFileFound { get; set; }
+        public string? PDFDirectory { get; set; }
+        public string? PDFFileName { get; set; }
+        public string? Department { get; set; }
+        public string? Impressions { get; set; }
     }
 
     public class UpdateGIDataReportDto
@@ -63,10 +71,14 @@ namespace GIDataBackend.DTOs
         public string? Report { get; set; }
         public string? VideoDirectory { get; set; }
         public int? VideoCount { get; set; }
-        public string? Facility { get; set; }
-        public string? ImageFound { get; set; }  // Changed from bool to string
-        public string? VideoFound { get; set; }  // Changed from bool to string
-        public string? PDFFound { get; set; }    // Changed from bool to string
-        public string? InfoFileFound { get; set; }  // Changed from bool to string
+    public string? Facility { get; set; }
+        public bool? ImageFound { get; set; }
+        public bool? VideoFound { get; set; }
+        public bool? PDFFound { get; set; }
+        public bool? InfoFileFound { get; set; }
+        public string? PDFDirectory { get; set; }
+        public string? PDFFileName { get; set; }
+        public string? Department { get; set; }
+        public string? Impressions { get; set; }
     }
 }

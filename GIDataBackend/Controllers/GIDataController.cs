@@ -144,7 +144,7 @@ namespace GIDataBackend.Controllers
             }
         }
 
-        // GET: api/GIData/facility/MainHospital
+        // GET: api/GIData/facility/{facility}
         [HttpGet("facility/{facility}")]
         public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetReportsByFacility(string facility)
         {
@@ -254,10 +254,14 @@ namespace GIDataBackend.Controllers
                 VideoDirectory = report.VideoDirectory,
                 VideoCount = report.VideoCount,
                 Facility = report.Facility,
-                ImageFound = report.ImageFound,  // Now string? to string?
-                VideoFound = report.VideoFound,  // Now string? to string?
-                PDFFound = report.PDFFound,      // Now string? to string?
-                InfoFileFound = report.InfoFileFound  // Now string? to string?
+                ImageFound = report.ImageFound,
+                VideoFound = report.VideoFound,
+                PDFFound = report.PDFFound,
+                InfoFileFound = report.InfoFileFound,
+                PDFDirectory = report.PDFDirectory,
+                PDFFileName = report.PDFFileName,
+                Department = report.Department,
+                Impressions = report.Impressions
             };
         }
 
@@ -280,10 +284,14 @@ namespace GIDataBackend.Controllers
                 VideoDirectory = dto.VideoDirectory,
                 VideoCount = dto.VideoCount,
                 Facility = dto.Facility,
-                ImageFound = dto.ImageFound,  // string? to string?
-                VideoFound = dto.VideoFound,  // string? to string?
-                PDFFound = dto.PDFFound,      // string? to string?
-                InfoFileFound = dto.InfoFileFound  // string? to string?
+                ImageFound = dto.ImageFound,
+                VideoFound = dto.VideoFound,
+                PDFFound = dto.PDFFound,
+                InfoFileFound = dto.InfoFileFound,
+                PDFDirectory = dto.PDFDirectory,
+                PDFFileName = dto.PDFFileName,
+                Department = dto.Department,
+                Impressions = dto.Impressions
             };
         }
 
@@ -306,10 +314,14 @@ namespace GIDataBackend.Controllers
                 VideoDirectory = dto.VideoDirectory,
                 VideoCount = dto.VideoCount,
                 Facility = dto.Facility,
-                ImageFound = dto.ImageFound,  // Now string? to string?
-                VideoFound = dto.VideoFound,  // Now string? to string?
-                PDFFound = dto.PDFFound,      // Now string? to string?
-                InfoFileFound = dto.InfoFileFound  // Now string? to string?
+                ImageFound = dto.ImageFound,
+                VideoFound = dto.VideoFound,
+                PDFFound = dto.PDFFound,
+                InfoFileFound = dto.InfoFileFound,
+                PDFDirectory = dto.PDFDirectory,
+                PDFFileName = dto.PDFFileName,
+                Department = dto.Department,
+                Impressions = dto.Impressions
             };
         }
     }

@@ -46,11 +46,15 @@ namespace GIDataBackend.Models
         [Column("Image_Count")]
         public short? ImageCount { get; set; }
         
-        [Column("RPT_Images")]
-        public string? RPTImages { get; set; }  // Changed to string (nvarchar(-1) = nvarchar(max))
-        
-        [Column("Report")]
-        public string? Report { get; set; }  // Changed to string (nvarchar(-1) = nvarchar(max))
+    // The following properties correspond to large text columns in the DB.
+    // Temporarily mark them as NotMapped to avoid startup errors when the
+    // production DB doesn't contain these columns. We'll remap them once the
+    // actual schema is provided.
+    [NotMapped]
+    public string? RPTImages { get; set; }
+
+    [NotMapped]
+    public string? Report { get; set; }
         
         [Column("Video_Directory")]
         [StringLength(510)]
@@ -59,23 +63,35 @@ namespace GIDataBackend.Models
         [Column("Video_Count")]
         public int? VideoCount { get; set; }
         
-        [Column("Facility")]
-        [StringLength(60)]
-        public string? Facility { get; set; }
-        
+    [Column("Facility")]
+    [StringLength(30)]
+    public string? Facility { get; set; }
+
         [Column("Image_Found")]
-        [StringLength(10)]
-        public string? ImageFound { get; set; }  // Changed from bool to string
-        
+        public bool? ImageFound { get; set; }
+
         [Column("Video_Found")]
-        [StringLength(10)]
-        public string? VideoFound { get; set; }  // Changed from bool to string
-        
+        public bool? VideoFound { get; set; }
+
         [Column("PDF_Found")]
-        [StringLength(10)]
-        public string? PDFFound { get; set; }  // Changed from bool to string
-        
+        public bool? PDFFound { get; set; }
+
         [Column("InfoFileFound")]
-        public string? InfoFileFound { get; set; }  // Changed from bool to string (nvarchar(-1) = nvarchar(max))
+        public bool? InfoFileFound { get; set; }
+
+        [Column("PDF_Directory")]
+        [StringLength(256)]
+        public string? PDFDirectory { get; set; }
+
+        [Column("PDF_FileName")]
+        [StringLength(200)]
+        public string? PDFFileName { get; set; }
+
+        [Column("Department")]
+        [StringLength(100)]
+        public string? Department { get; set; }
+
+        [Column("Impressions")]
+        public string? Impressions { get; set; }
     }
 }

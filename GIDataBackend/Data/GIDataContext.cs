@@ -38,14 +38,50 @@ namespace GIDataBackend.Data
                 entity.Property(e => e.ImageCount)
                     .HasColumnType("smallint");
 
-                // Configure string columns with max length for nvarchar(max) fields
-                entity.Property(e => e.RPTImages)
-                    .HasColumnType("nvarchar(max)");
+                // NOTE: RPTImages and Report are currently not mapped because the
+                // production database appears to be missing these columns. The
+                // properties are marked [NotMapped] in the entity. If your DB has
+                // these columns, remove the [NotMapped] attributes and re-add
+                // mapping here as nvarchar(max).
 
-                entity.Property(e => e.Report)
-                    .HasColumnType("nvarchar(max)");
+                // Facility is a varchar in the production DB according to the
+                // screenshot; map as nvarchar(30) to match.
+                entity.Property(e => e.Facility)
+                    .HasColumnName("Facility")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                // Found flags are stored as bit in DB
+                entity.Property(e => e.ImageFound)
+                    .HasColumnName("Image_Found")
+                    .HasColumnType("bit");
+
+                entity.Property(e => e.VideoFound)
+                    .HasColumnName("Video_Found")
+                    .HasColumnType("bit");
+
+                entity.Property(e => e.PDFFound)
+                    .HasColumnName("PDF_Found")
+                    .HasColumnType("bit");
 
                 entity.Property(e => e.InfoFileFound)
+                    .HasColumnName("InfoFileFound")
+                    .HasColumnType("bit");
+
+                entity.Property(e => e.PDFDirectory)
+                    .HasColumnName("PDF_Directory")
+                    .HasMaxLength(256);
+
+                entity.Property(e => e.PDFFileName)
+                    .HasColumnName("PDF_FileName")
+                    .HasMaxLength(200);
+
+                entity.Property(e => e.Department)
+                    .HasColumnName("Department")
+                    .HasMaxLength(100);
+
+                entity.Property(e => e.Impressions)
+                    .HasColumnName("Impressions")
                     .HasColumnType("nvarchar(max)");
             });
             modelBuilder.Entity<User>(entity =>

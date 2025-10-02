@@ -12,7 +12,7 @@ namespace GIDataBackend.Services
         Task<IEnumerable<GIDataReport>> GetReportsByPatientIdAsync(int patientId);
         Task<IEnumerable<GIDataReport>> GetReportsByMRNAsync(string mrn);
         Task<IEnumerable<GIDataReport>> GetReportsByProcedureTypeAsync(string procedureType);
-        Task<IEnumerable<GIDataReport>> GetReportsByFacilityAsync(string facility);
+    Task<IEnumerable<GIDataReport>> GetReportsByFacilityAsync(string facility);
         // Fetch PDF metadata rows related to a specific procedure/report (if available)
         Task<IEnumerable<PdfInfo>> GetPdfsForProcedureAsync(int procedureId);
     }
