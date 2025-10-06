@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj": {}
+    "d:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj": {}
   },
   "projects": {
-    "D:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj": {
+    "d:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj",
+        "projectUniqueName": "d:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj",
         "projectName": "GIDataBackend",
-        "projectPath": "D:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj",
+        "projectPath": "d:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj",
         "packagesPath": "C:\\Users\\gidata\\.nuget\\packages\\",
-        "outputPath": "D:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\obj\\",
+        "outputPath": "d:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\gidata\\AppData\\Roaming\\NuGet\\NuGet.Config"

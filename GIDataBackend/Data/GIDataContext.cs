@@ -10,7 +10,12 @@ namespace GIDataBackend.Data
         }
 
         public DbSet<GIDataReport> GIDataReports { get; set; }
+    public DbSet<GIDataReportPedi> GIDataReportsPedi { get; set; }
+    public DbSet<GIDataReportNonPedi> GIDataReportsNonPedi { get; set; }
+    public DbSet<GIDataReportAll> GIDataReportsAll { get; set; }
         public DbSet<User> Users { get; set; }
+    public DbSet<FilterGroup> FilterGroups { get; set; }
+        public DbSet<UserGroup> UserGroups { get; set; }
     public DbSet<GIDataBackend.Models.GIDataPdf> GIDataPdfs { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -93,6 +98,98 @@ namespace GIDataBackend.Data
                 entity.Property(u => u.Email).HasMaxLength(256);
                 entity.Property(u => u.Title).HasMaxLength(128);
                 entity.Property(u => u.IsAdmin).HasDefaultValue(false);
+            });
+
+            // Partitioned tables mapping
+            modelBuilder.Entity<GIDataReportPedi>(entity =>
+            {
+                entity.ToTable("tbl_GIData_Report_Pedi");
+                entity.HasKey(e => e.ProcedureID);
+                entity.Property(e => e.ProcedureID).HasColumnName("ProcedureID").ValueGeneratedNever();
+                entity.Property(e => e.DOB).HasColumnType("date");
+                entity.Property(e => e.ExamDate).HasColumnType("date");
+                entity.Property(e => e.ImageCount).HasColumnType("smallint");
+                entity.Property(e => e.Facility).HasColumnName("Facility").HasMaxLength(30).HasColumnType("nvarchar(30)");
+                entity.Property(e => e.PDFDirectory).HasColumnName("PDF_Directory").HasMaxLength(256);
+                entity.Property(e => e.PDFFileName).HasColumnName("PDF_FileName").HasMaxLength(200);
+                entity.Property(e => e.VideoDirectory).HasColumnName("Video_Directory").HasMaxLength(510);
+                entity.Property(e => e.ImageDirectory).HasColumnName("Image_Directory").HasMaxLength(256);
+                entity.Property(e => e.Attending).HasColumnName("Attending").HasMaxLength(250);
+                entity.Property(e => e.ProcedureType).HasColumnName("ProcedureType").HasMaxLength(200);
+                entity.Property(e => e.LastName).HasColumnName("LastName").HasMaxLength(180);
+                entity.Property(e => e.FirstName).HasColumnName("FirstName").HasMaxLength(40);
+                entity.Property(e => e.MRN).HasColumnName("MRN").HasMaxLength(30);
+                entity.Property(e => e.ImageFound).HasColumnName("Image_Found").HasColumnType("bit");
+                entity.Property(e => e.VideoFound).HasColumnName("Video_Found").HasColumnType("bit");
+                entity.Property(e => e.PDFFound).HasColumnName("PDF_Found").HasColumnType("bit");
+                entity.Property(e => e.InfoFileFound).HasColumnName("InfoFileFound").HasColumnType("bit");
+            });
+
+            modelBuilder.Entity<GIDataReportNonPedi>(entity =>
+            {
+                entity.ToTable("tbl_GIData_Report_NonPedi");
+                entity.HasKey(e => e.ProcedureID);
+                entity.Property(e => e.ProcedureID).HasColumnName("ProcedureID").ValueGeneratedNever();
+                entity.Property(e => e.DOB).HasColumnType("date");
+                entity.Property(e => e.ExamDate).HasColumnType("date");
+                entity.Property(e => e.ImageCount).HasColumnType("smallint");
+                entity.Property(e => e.Facility).HasColumnName("Facility").HasMaxLength(30).HasColumnType("nvarchar(30)");
+                entity.Property(e => e.PDFDirectory).HasColumnName("PDF_Directory").HasMaxLength(256);
+                entity.Property(e => e.PDFFileName).HasColumnName("PDF_FileName").HasMaxLength(200);
+                entity.Property(e => e.VideoDirectory).HasColumnName("Video_Directory").HasMaxLength(510);
+                entity.Property(e => e.ImageDirectory).HasColumnName("Image_Directory").HasMaxLength(256);
+                entity.Property(e => e.Attending).HasColumnName("Attending").HasMaxLength(250);
+                entity.Property(e => e.ProcedureType).HasColumnName("ProcedureType").HasMaxLength(200);
+                entity.Property(e => e.LastName).HasColumnName("LastName").HasMaxLength(180);
+                entity.Property(e => e.FirstName).HasColumnName("FirstName").HasMaxLength(40);
+                entity.Property(e => e.MRN).HasColumnName("MRN").HasMaxLength(30);
+                entity.Property(e => e.ImageFound).HasColumnName("Image_Found").HasColumnType("bit");
+                entity.Property(e => e.VideoFound).HasColumnName("Video_Found").HasColumnType("bit");
+                entity.Property(e => e.PDFFound).HasColumnName("PDF_Found").HasColumnType("bit");
+                entity.Property(e => e.InfoFileFound).HasColumnName("InfoFileFound").HasColumnType("bit");
+            });
+
+            modelBuilder.Entity<GIDataReportAll>(entity =>
+            {
+                entity.ToTable("tbl_GIData_Report_All");
+                entity.HasKey(e => e.ProcedureID);
+                entity.Property(e => e.ProcedureID).HasColumnName("ProcedureID").ValueGeneratedNever();
+                entity.Property(e => e.DOB).HasColumnType("date");
+                entity.Property(e => e.ExamDate).HasColumnType("date");
+                entity.Property(e => e.ImageCount).HasColumnType("smallint");
+                entity.Property(e => e.Facility).HasColumnName("Facility").HasMaxLength(30).HasColumnType("nvarchar(30)");
+                entity.Property(e => e.PDFDirectory).HasColumnName("PDF_Directory").HasMaxLength(256);
+                entity.Property(e => e.PDFFileName).HasColumnName("PDF_FileName").HasMaxLength(200);
+                entity.Property(e => e.VideoDirectory).HasColumnName("Video_Directory").HasMaxLength(510);
+                entity.Property(e => e.ImageDirectory).HasColumnName("Image_Directory").HasMaxLength(256);
+                entity.Property(e => e.Attending).HasColumnName("Attending").HasMaxLength(250);
+                entity.Property(e => e.ProcedureType).HasColumnName("ProcedureType").HasMaxLength(200);
+                entity.Property(e => e.LastName).HasColumnName("LastName").HasMaxLength(180);
+                entity.Property(e => e.FirstName).HasColumnName("FirstName").HasMaxLength(40);
+                entity.Property(e => e.MRN).HasColumnName("MRN").HasMaxLength(30);
+                entity.Property(e => e.ImageFound).HasColumnName("Image_Found").HasColumnType("bit");
+                entity.Property(e => e.VideoFound).HasColumnName("Video_Found").HasColumnType("bit");
+                entity.Property(e => e.PDFFound).HasColumnName("PDF_Found").HasColumnType("bit");
+                entity.Property(e => e.InfoFileFound).HasColumnName("InfoFileFound").HasColumnType("bit");
+            });
+            // FilterGroups and related entities
+            modelBuilder.Entity<FilterGroup>(entity =>
+            {
+                entity.ToTable("FilterGroups");
+                entity.HasKey(f => f.Id);
+                entity.Property(f => f.Name).IsRequired().HasMaxLength(200);
+                entity.Property(f => f.Description).HasMaxLength(500);
+                entity.Property(f => f.IsLocked).HasDefaultValue(false);
+            });
+
+            // FilterCriteria table removed from schema - dynamic criteria support disabled.
+
+            modelBuilder.Entity<UserGroup>(entity =>
+            {
+                entity.ToTable("UserGroups");
+                entity.HasKey(ug => ug.Id);
+                entity.HasOne(ug => ug.User).WithMany().HasForeignKey(ug => ug.UserId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(ug => ug.FilterGroup).WithMany(g => g.UserGroups).HasForeignKey(ug => ug.FilterGroupId).OnDelete(DeleteBehavior.Cascade);
             });
             // Map PDFs table
             modelBuilder.Entity<GIDataBackend.Models.GIDataPdf>(entity =>

@@ -1,0 +1,323 @@
+The AdminPanel.jsx needs updates in your front-end project. Below is the modified component for the Permissions tab. Paste this into d:\GIDataPortalLocal\GIDataFrontEnd\GiDataFrontEnd\src\components\AdminPanel.jsx (replace the existing file).
+
+--- Begin updated AdminPanel.jsx ---
+import React, { useEffect, useState } from 'react'
+import './AdminPanel.css'
+
+const STORAGE_KEY = 'admin_user_list_v1'
+const emptyAccount = { username: '', email: '', title: '', notes: '' }
+
+const TABS = [
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'audit', label: 'Audit Trail' },
+  { id: 'permissions', label: 'Permissions' },
+  { id: 'ldap', label: 'LDAP Network' }
+]
+
+const AdminPanel = ({ currentUser }) => {
+  const [active, setActive] = useState('accounts')
+  const [accounts, setAccounts] = useState([])
+  const [form, setForm] = useState({ ...emptyAccount, isAdmin: false })
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  // Permissions state
+  const [groups, setGroups] = useState([])
+  const [groupForm, setGroupForm] = useState({ name: '', description: '', isLocked: false })
+  const [criterionForm, setCriterionForm] = useState({ column: '', operator: 'Equals', value: '' })
+  const [selectedGroup, setSelectedGroup] = useState(null)
+
+  useEffect(() => {
+    const token = localStorage.getItem('jwt')
+    if (token) {
+      // fetch users from backend
+      setLoading(true)
+      fetch('/api/admin/users', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(async (r) => {
+          if (!r.ok) throw new Error('Failed to load users')
+          return r.json()
+        })
+        .then((data) => setAccounts(data || []))
+        .catch((err) => {
+          console.error('Error loading users', err)
+          const raw = localStorage.getItem(STORAGE_KEY)
+          if (raw) {
+            try { setAccounts(JSON.parse(raw)) } catch (e) { setAccounts([]) }
+          }
+        })
+        .finally(() => setLoading(false))
+
+      // fetch groups for permissions UI
+      fetch('/api/groups', { headers: { Authorization: `Bearer ${token}` } })
+        .then(async (r) => { if (!r.ok) throw new Error('Failed to load groups'); return r.json() })
+        .then((g) => setGroups(g || []))
+        .catch((e) => console.error('Failed to load groups', e))
+    } else {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        try {
+          setAccounts(JSON.parse(raw))
+        } catch (e) {
+          setAccounts([])
+        }
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    // persist locally only when not using backend
+    const token = localStorage.getItem('jwt')
+    if (!token) localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts))
+  }, [accounts])
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target
+    const val = type === 'checkbox' ? checked : value
+    setForm((f) => ({ ...f, [name]: val }))
+  }
+
+  const addAccount = async () => {
+    setError('')
+    if (!form.username) { setError('Username is required'); return }
+    if (accounts.find((a) => a.username === form.username)) { setError('That username already exists'); return }
+
+    const token = localStorage.getItem('jwt')
+    if (token) {
+      try {
+        const resp = await fetch('/api/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ username: form.username, email: form.email, title: form.title, notes: form.notes, isAdmin: !!form.isAdmin })
+        })
+        if (!resp.ok) {
+          const body = await resp.json().catch(() => ({}))
+          throw new Error(body?.message || 'Failed to create user')
+        }
+        const created = await resp.json()
+        setAccounts((s) => [...s, created])
+        setForm({ ...emptyAccount, isAdmin: false })
+      } catch (err) {
+        console.error('Add user error', err)
+        setError(err?.message || 'Failed to add account')
+      }
+    } else {
+      setAccounts((s) => [...s, { ...form }])
+      setForm({ ...emptyAccount, isAdmin: false })
+    }
+  }
+
+  const removeAccount = async (username) => {
+    const token = localStorage.getItem('jwt')
+    if (token) {
+      try {
+        const resp = await fetch(`/api/admin/users/${encodeURIComponent(username)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` }
+        })
+        if (!resp.ok) throw new Error('Failed to delete')
+        setAccounts((s) => s.filter((a) => a.username !== username))
+      } catch (err) {
+        console.error('Delete user error', err)
+        setError('Failed to remove account')
+      }
+    } else {
+      setAccounts((s) => s.filter((a) => a.username !== username))
+    }
+  }
+
+  // Permissions handlers
+  const handleGroupChange = (e) => setGroupForm((g) => ({ ...g, [e.target.name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+  const createGroup = async () => {
+    const token = localStorage.getItem('jwt')
+    if (!groupForm.name) return alert('Name required')
+    if (!token) {
+      const id = Math.random().toString(36).slice(2,9)
+      const newG = { id, name: groupForm.name, description: groupForm.description, isLocked: groupForm.isLocked, criteria: [], userGroups: [] }
+      setGroups((s) => [...s, newG])
+      setGroupForm({ name: '', description: '', isLocked: false })
+      return
+    }
+    try {
+      const resp = await fetch('/api/groups', { method: 'POST', headers: { 'Content-Type':'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(groupForm) })
+      if (!resp.ok) throw new Error('Failed to create group')
+      const created = await resp.json()
+      setGroups((s) => [...s, created])
+      setGroupForm({ name: '', description: '', isLocked: false })
+    } catch (e) { console.error(e); alert('Failed to create group') }
+  }
+
+  const selectGroup = async (g) => {
+    setSelectedGroup(null)
+    setSelectedGroup(g)
+  }
+
+  const handleCriterionChange = (e) => setCriterionForm((c) => ({ ...c, [e.target.name]: e.target.value }))
+  const addCriterion = async () => {
+    if (!selectedGroup) return alert('Select a group first')
+    const token = localStorage.getItem('jwt')
+    if (!criterionForm.column || !criterionForm.value) return alert('Column and value required')
+    if (!token) {
+      // client-only
+      const updated = { ...selectedGroup, criteria: [...(selectedGroup.criteria||[]), { id: Math.random().toString(36).slice(2,9), column: criterionForm.column, operator: criterionForm.operator, value: criterionForm.value }] }
+      setGroups((s) => s.map(g => g === selectedGroup ? updated : g))
+      setSelectedGroup(updated)
+      setCriterionForm({ column: '', operator: 'Equals', value: '' })
+      return
+    }
+    try {
+      const resp = await fetch(`/api/groups/${selectedGroup.id}/criteria`, { method: 'POST', headers: { 'Content-Type':'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ column: criterionForm.column, operator: criterionForm.operator, value: criterionForm.value }) })
+      if (!resp.ok) throw new Error('Failed to add criterion')
+      const created = await resp.json()
+      const updated = { ...selectedGroup, criteria: [...(selectedGroup.criteria||[]), created] }
+      setGroups((s) => s.map(g => g.id === updated.id ? updated : g))
+      setSelectedGroup(updated)
+      setCriterionForm({ column: '', operator: 'Equals', value: '' })
+    } catch (e) { console.error(e); alert('Failed to add criterion') }
+  }
+
+  const assignUserToGroup = async (userId) => {
+    if (!selectedGroup) return alert('Select a group first')
+    const token = localStorage.getItem('jwt')
+    if (!token) {
+      const updated = { ...selectedGroup, userGroups: [...(selectedGroup.userGroups||[]), { id: Math.random().toString(36).slice(2,9), userId }] }
+      setGroups((s) => s.map(g => g === selectedGroup ? updated : g))
+      setSelectedGroup(updated)
+      return
+    }
+    try {
+      const resp = await fetch(`/api/groups/${selectedGroup.id}/assign/${userId}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+      if (!resp.ok) throw new Error('Failed to assign user')
+      const created = await resp.json()
+      const updated = { ...selectedGroup, userGroups: [...(selectedGroup.userGroups||[]), created] }
+      setGroups((s) => s.map(g => g.id === updated.id ? updated : g))
+      setSelectedGroup(updated)
+    } catch (e) { console.error(e); alert('Failed to assign user') }
+  }
+
+  return (
+    <div className="admin-panel-wrapper">
+      <div className="admin-header">
+        <div className="admin-header-left">
+          <h2>Admin Console</h2>
+          <p className="admin-sub">Manage users, permissions, audit, and LDAP integration</p>
+        </div>
+        <div className="admin-header-right">
+          <div className="badge">Signed in as <strong>{currentUser}</strong></div>
+        </div>
+      </div>
+
+      <div className="admin-body">
+        <aside className="admin-sidebar">
+          <nav>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                className={`tab-button ${active === t.id ? 'active' : ''}`}
+                onClick={() => setActive(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-note">Tip: This UI will call secured backend APIs once implemented.</div>
+        </aside>
+
+        <main className="admin-main">
+          {active === 'accounts' && (
+            ...existing accounts UI...
+          )}
+
+          {active === 'permissions' && (
+            <section className="card">
+              <div className="card-header">
+                <h3>Permissions</h3>
+                <p className="muted">Manage groups (preset filters) and assign users to them</p>
+              </div>
+              <div className="card-body split">
+                <div className="panel panel-form">
+                  <h4>Create Group</h4>
+                  <div className="form-row"><label>Name</label><input name="name" value={groupForm.name} onChange={handleGroupChange} /></div>
+                  <div className="form-row"><label>Description</label><input name="description" value={groupForm.description} onChange={handleGroupChange} /></div>
+                  <div className="form-row" style={{display:'flex',alignItems:'center',gap:'8px'}}><label style={{margin:0}}>Locked</label><input type="checkbox" name="isLocked" checked={groupForm.isLocked} onChange={handleGroupChange} /></div>
+                  <div className="form-actions"><button className="primary" onClick={createGroup}>Create Group</button></div>
+
+                  <hr />
+
+                  <h4>Add Criterion to Selected Group</h4>
+                  <div className="form-row"><label>Column</label><input name="column" value={criterionForm.column} onChange={handleCriterionChange} placeholder="Facility, Department, ProcedureType, ExamDate" /></div>
+                  <div className="form-row"><label>Operator</label>
+                    <select name="operator" value={criterionForm.operator} onChange={handleCriterionChange}>
+                      <option>Equals</option>
+                      <option>Contains</option>
+                      <option>In</option>
+                      <option>GreaterThan</option>
+                      <option>LessThan</option>
+                      <option>DateRange</option>
+                    </select>
+                  </div>
+                  <div className="form-row"><label>Value</label><input name="value" value={criterionForm.value} onChange={handleCriterionChange} placeholder="value or comma-separated values (for In)" /></div>
+                  <div className="form-actions"><button className="primary" onClick={addCriterion}>Add Criterion</button></div>
+                </div>
+
+                <div className="panel panel-list">
+                  <h4>Groups</h4>
+                  <div className="table-wrap">
+                    <table className="accounts-table">
+                      <thead>
+                        <tr><th>Name</th><th>Description</th><th>Locked</th><th>Members</th><th>Actions</th></tr>
+                      </thead>
+                      <tbody>
+                        {groups.length === 0 && <tr><td colSpan={5} className="muted">No groups yet</td></tr>}
+                        {groups.map((g) => (
+                          <tr key={g.id} className={selectedGroup && selectedGroup.id === g.id ? 'selected' : ''} onClick={() => selectGroup(g)}>
+                            <td>{g.name}</td>
+                            <td>{g.description || '-'}</td>
+                            <td>{g.isLocked ? 'Yes' : 'No'}</td>
+                            <td>{(g.userGroups||[]).length}</td>
+                            <td><button onClick={(e)=>{ e.stopPropagation(); selectGroup(g); }}>View</button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {selectedGroup && (
+                    <div style={{marginTop: 12}}>
+                      <h5>Selected: {selectedGroup.name}</h5>
+                      <div><strong>Criteria</strong>
+                        <ul>{(selectedGroup.criteria||[]).map(c => <li key={c.id}>{c.column} {c.operator} {c.value}</li>)}</ul>
+                      </div>
+                      <div><strong>Members</strong>
+                        <ul>{(selectedGroup.userGroups||[]).map(ug => <li key={ug.id}>User ID: {ug.userId}</li>)}</ul>
+                      </div>
+                      <div style={{marginTop:8}}>
+                        <label>Assign user:</label>
+                        <select onChange={(e)=>assignUserToGroup(Number(e.target.value))}>
+                          <option value="">--select user--</option>
+                          {accounts.map(a => <option key={a.id} value={a.id}>{a.username}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {active === 'audit' && ( ... )}
+          {active === 'ldap' && ( ... )}
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export default AdminPanel
+--- End updated AdminPanel.jsx ---
+
+Notes:
+- This patch uses the backend endpoints /api/groups and /api/groups/{id}/criteria and /api/groups/{id}/assign/{userId} that were added to the backend.
+- The component uses `id` fields returned from backend; if your frontend expects `Id` or other shape, adapt accordingly.
+- Paste the above code into your front-end file and run the front-end dev server.

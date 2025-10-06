@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using GIDataBackend.Models;
+using Microsoft.EntityFrameworkCore;
 using GIDataBackend.Services;
 using GIDataBackend.DTOs;
+using GIDataBackend.Data;
+using System.Security.Claims;
 
 namespace GIDataBackend.Controllers
 {
@@ -10,21 +13,107 @@ namespace GIDataBackend.Controllers
     public class GIDataController : ControllerBase
     {
         private readonly IGIDataService _giDataService;
+        private readonly IGroupService _groupService;
         private readonly ILogger<GIDataController> _logger;
+        private readonly GIDataContext _context;
 
-        public GIDataController(IGIDataService giDataService, ILogger<GIDataController> logger)
+        public GIDataController(IGIDataService giDataService, IGroupService groupService, ILogger<GIDataController> logger, GIDataContext context)
         {
             _giDataService = giDataService;
+            _groupService = groupService;
             _logger = logger;
+            _context = context;
         }
 
         // GET: api/GIData
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetAllReports()
+        public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetAllReports([FromQuery] string? userId)
         {
             try
             {
-                var reports = await _giDataService.GetAllReportsAsync();
+                IEnumerable<GIDataReport> reports;
+                if (!string.IsNullOrWhiteSpace(userId))
+                {
+                    // Resolve string userId to numeric DB id (accept either an int id or a username)
+                    int resolvedId;
+                        if (int.TryParse(userId, out resolvedId))
+                    {
+                        reports = await _groupService.GetReportsForUserAsync(resolvedId);
+                    }
+                    else
+                    {
+                        // try to find by username
+                        var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == userId);
+                        if (user != null)
+                        {
+                            reports = await _groupService.GetReportsForUserAsync(user.Id);
+                        }
+                        else
+                        {
+                            // if we can't resolve the user, fall back to All
+                            _logger.LogWarning("Could not resolve userId '{UserId}' to numeric id; falling back to All table", userId);
+                            reports = await _giDataService.GetAllReportsAsync();
+                        }
+                    }
+                }
+                else
+                {
+                    // No userId query param provided. If the request is authenticated, try to resolve the id from the token/claims
+                    if (User?.Identity?.IsAuthenticated == true)
+                    {
+                        try
+                        {
+                            // Look for common claim types that contain numeric user id
+                            var claim = User.Claims.FirstOrDefault(c =>
+                                c.Type == ClaimTypes.NameIdentifier ||
+                                c.Type.EndsWith("/nameidentifier", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(c.Type, "id", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(c.Type, "userId", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(c.Type, "sub", StringComparison.OrdinalIgnoreCase));
+
+                            if (claim != null)
+                            {
+                                _logger.LogInformation("GetAllReports: found claim {ClaimType}={ClaimValue}", claim.Type, claim.Value);
+                                if (int.TryParse(claim.Value, out var principalId))
+                                {
+                                    _logger.LogInformation("GetAllReports: resolved numeric user id from claims: {UserId}", principalId);
+                                    reports = await _groupService.GetReportsForUserAsync(principalId);
+                                }
+                                else
+                                {
+                                    // Try resolving the claim value as a username
+                                    var username = claim.Value;
+                                    _logger.LogInformation("GetAllReports: attempting to resolve claim value '{ClaimValue}' as username", username);
+                                    var user = await _context.Users.FirstOrDefaultAsync(u => u.Username == username);
+                                    if (user != null)
+                                    {
+                                        _logger.LogInformation("GetAllReports: resolved username '{Username}' to id {UserId}", username, user.Id);
+                                        reports = await _groupService.GetReportsForUserAsync(user.Id);
+                                    }
+                                    else
+                                    {
+                                        _logger.LogInformation("GetAllReports: could not resolve claim value as username; falling back to All table");
+                                        reports = await _giDataService.GetAllReportsAsync();
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                _logger.LogInformation("GetAllReports: authenticated but no relevant claim found; falling back to All table");
+                                reports = await _giDataService.GetAllReportsAsync();
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "GetAllReports: failed to resolve user id from claims; falling back to All table");
+                            reports = await _giDataService.GetAllReportsAsync();
+                        }
+                    }
+                    else
+                    {
+                        reports = await _giDataService.GetAllReportsAsync();
+                    }
+                }
                 var reportDtos = reports.Select(MapToDto);
                 return Ok(reportDtos);
             }
@@ -85,6 +174,51 @@ namespace GIDataBackend.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error retrieving reports for MRN {MRN}", mrn);
+                return StatusCode(500, "Internal server error");
+            }
+        }
+
+        // GET: api/GIData/effective?userId=123
+        [HttpGet("effective")]
+        public async Task<IActionResult> GetEffectiveTable([FromQuery] string? userId)
+        {
+            try
+            {
+                int resolvedId = 0;
+                if (!string.IsNullOrWhiteSpace(userId) && int.TryParse(userId, out var parsed)) resolvedId = parsed;
+                else if (User?.Identity?.IsAuthenticated == true)
+                {
+                    var claim = User.Claims.FirstOrDefault(c =>
+                                c.Type == ClaimTypes.NameIdentifier ||
+                                c.Type.EndsWith("/nameidentifier", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(c.Type, "id", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(c.Type, "userId", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(c.Type, "sub", StringComparison.OrdinalIgnoreCase));
+                    if (claim != null) int.TryParse(claim.Value, out resolvedId);
+                }
+
+                if (resolvedId == 0) return Ok(new { resolvedUser = (int?)null, table = "tbl_GIData_Report_All", count = await _giDataService.GetAllReportsAsync().ContinueWith(t => t.Result.Count()) });
+
+                var table = await _groupService.ResolveTableForUserAsync(resolvedId);
+                // Count rows in chosen table
+                var sql = $"SELECT COUNT(*) FROM {table}";
+                var conn = _context.Database.GetDbConnection();
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = sql;
+                var scalar = await cmd.ExecuteScalarAsync();
+                int cnt = 0;
+                if (scalar != null && scalar != DBNull.Value)
+                {
+                    cnt = Convert.ToInt32(scalar);
+                }
+                await conn.CloseAsync();
+
+                return Ok(new { resolvedUser = resolvedId, table, count = cnt });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "GetEffectiveTable: error determining effective table");
                 return StatusCode(500, "Internal server error");
             }
         }

@@ -1,0 +1,227 @@
+import React, { useEffect, useState } from 'react'
+import './AdminPanel.css'
+
+const STORAGE_KEY = 'admin_user_list_v1'
+const emptyAccount = { username: '', email: '', title: '', notes: '' }
+
+const TABS = [
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'audit', label: 'Audit Trail' },
+  { id: 'permissions', label: 'Permissions' },
+  { id: 'ldap', label: 'LDAP Network' }
+]
+
+const AdminPanel = ({ currentUser }) => {
+  const [active, setActive] = useState('accounts')
+  const [accounts, setAccounts] = useState([])
+  const [form, setForm] = useState({ ...emptyAccount, isAdmin: false })
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  // Permissions state
+  const [groups, setGroups] = useState([])
+  const [groupForm, setGroupForm] = useState({ name: '', description: '', isLocked: false, groupType: 'All' })
+  const [criterionForm, setCriterionForm] = useState({ column: '', operator: 'Equals', value: '' })
+  const [selectedGroup, setSelectedGroup] = useState(null)
+
+  useEffect(() => {
+    const token = localStorage.getItem('jwt')
+    if (token) {
+      setLoading(true)
+      fetch('/api/admin/users', { headers: { Authorization: `Bearer ${token}` } })
+        .then(async (r) => { if (!r.ok) throw new Error('Failed to load users'); return r.json() })
+        .then((data) => setAccounts(data || []))
+        .catch((err) => {
+          console.error('Error loading users', err)
+          const raw = localStorage.getItem(STORAGE_KEY)
+          if (raw) {
+            try { setAccounts(JSON.parse(raw)) } catch { setAccounts([]) }
+          }
+        })
+        .finally(() => setLoading(false))
+
+      fetch('/api/groups', { headers: { Authorization: `Bearer ${token}` } })
+        .then(async (r) => { if (!r.ok) throw new Error('Failed to load groups'); return r.json() })
+        .then((g) => setGroups(g || []))
+        .catch((e) => console.error('Failed to load groups', e))
+    } else {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        try { setAccounts(JSON.parse(raw)) } catch { setAccounts([]) }
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const token = localStorage.getItem('jwt')
+    if (!token) localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts))
+  }, [accounts])
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target
+    const val = type === 'checkbox' ? checked : value
+    setForm((f) => ({ ...f, [name]: val }))
+  }
+
+  const addAccount = async () => {
+    setError('')
+    if (!form.username) { setError('Username is required'); return }
+    if (accounts.find((a) => a.username === form.username)) { setError('That username already exists'); return }
+
+    const token = localStorage.getItem('jwt')
+    if (token) {
+      try {
+        const resp = await fetch('/api/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ username: form.username, email: form.email, title: form.title, notes: form.notes, isAdmin: !!form.isAdmin })
+        })
+        if (!resp.ok) {
+          const body = await resp.json().catch(() => ({}))
+          throw new Error(body?.message || 'Failed to create user')
+        }
+        const created = await resp.json()
+        setAccounts((s) => [...s, created])
+        setForm({ ...emptyAccount, isAdmin: false })
+      } catch (err) {
+        console.error('Add user error', err)
+        setError(err?.message || 'Failed to add account')
+      }
+    } else {
+      setAccounts((s) => [...s, { ...form }])
+      setForm({ ...emptyAccount, isAdmin: false })
+    }
+  }
+
+  const removeAccount = async (username) => {
+    const token = localStorage.getItem('jwt')
+    if (token) {
+      try {
+        const resp = await fetch(`/api/admin/users/${encodeURIComponent(username)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+        if (!resp.ok) throw new Error('Failed to delete')
+        setAccounts((s) => s.filter((a) => a.username !== username))
+      } catch (err) {
+        console.error('Delete user error', err)
+        setError('Failed to remove account')
+      }
+    } else {
+      setAccounts((s) => s.filter((a) => a.username !== username))
+    }
+  }
+
+  // Permissions handlers
+  const handleGroupChange = (e) => setGroupForm((g) => ({ ...g, [e.target.name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+  const createGroup = async () => {
+    const token = localStorage.getItem('jwt')
+    if (!groupForm.name) return alert('Name required')
+    if (!token) {
+      const id = Math.random().toString(36).slice(2,9)
+      const newG = { id, name: groupForm.name, description: groupForm.description, isLocked: groupForm.isLocked, groupType: groupForm.groupType || 'All', criteria: [], userGroups: [] }
+      setGroups((s) => [...s, newG])
+      setGroupForm({ name: '', description: '', isLocked: false, groupType: 'All' })
+      return
+    }
+    try {
+      const payload = { ...groupForm }
+      const resp = await fetch('/api/groups', { method: 'POST', headers: { 'Content-Type':'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(payload) })
+      if (!resp.ok) throw new Error('Failed to create group')
+      const created = await resp.json()
+      setGroups((s) => [...s, created])
+      setGroupForm({ name: '', description: '', isLocked: false, groupType: 'All' })
+    } catch (e) { console.error(e); alert('Failed to create group') }
+  }
+
+  const selectGroup = async (g) => {
+    setSelectedGroup(null)
+    setSelectedGroup(g)
+  }
+
+  const handleCriterionChange = (e) => setCriterionForm((c) => ({ ...c, [e.target.name]: e.target.value }))
+  const addCriterion = async () => {
+    if (!selectedGroup) return alert('Select a group first')
+    const token = localStorage.getItem('jwt')
+    if (!criterionForm.column || !criterionForm.value) return alert('Column and value required')
+    if (!token) {
+      const updated = { ...selectedGroup, criteria: [...(selectedGroup.criteria||[]), { id: Math.random().toString(36).slice(2,9), column: criterionForm.column, operator: criterionForm.operator, value: criterionForm.value }] }
+      setGroups((s) => s.map(g => g === selectedGroup ? updated : g))
+      setSelectedGroup(updated)
+      setCriterionForm({ column: '', operator: 'Equals', value: '' })
+      return
+    }
+    try {
+      const resp = await fetch(`/api/groups/${selectedGroup.id}/criteria`, { method: 'POST', headers: { 'Content-Type':'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ column: criterionForm.column, operator: criterionForm.operator, value: criterionForm.value }) })
+      if (!resp.ok) throw new Error('Failed to add criterion')
+      const created = await resp.json()
+      const updated = { ...selectedGroup, criteria: [...(selectedGroup.criteria||[]), created] }
+      setGroups((s) => s.map(g => g.id === updated.id ? updated : g))
+      setSelectedGroup(updated)
+      setCriterionForm({ column: '', operator: 'Equals', value: '' })
+    } catch (e) { console.error(e); alert('Failed to add criterion') }
+  }
+
+  const assignUserToGroup = async (userId) => {
+    if (!selectedGroup) return alert('Select a group first')
+    const token = localStorage.getItem('jwt')
+    if (!token) {
+      const updated = { ...selectedGroup, userGroups: [...(selectedGroup.userGroups||[]), { id: Math.random().toString(36).slice(2,9), userId }] }
+      setGroups((s) => s.map(g => g === selectedGroup ? updated : g))
+      setSelectedGroup(updated)
+      return
+    }
+    try {
+      const resp = await fetch(`/api/groups/${selectedGroup.id}/assign/${userId}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+      if (!resp.ok) throw new Error('Failed to assign user')
+      const created = await resp.json()
+      const updated = { ...selectedGroup, userGroups: [...(selectedGroup.userGroups||[]), created] }
+      setGroups((s) => s.map(g => g.id === updated.id ? updated : g))
+      setSelectedGroup(updated)
+    } catch (e) { console.error(e); alert('Failed to assign user') }
+  }
+
+  return (
+    <div className="admin-panel-wrapper">
+      <div className="admin-header">
+        <div className="admin-header-left">
+          <h2>Admin Console</h2>
+          <p className="admin-sub">Manage users, permissions, audit, and LDAP integration</p>
+        </div>
+        <div className="admin-header-right">
+          <div className="badge">Signed in as <strong>{currentUser}</strong></div>
+        </div>
+      </div>
+
+      <div className="admin-body">
+        <aside className="admin-sidebar">
+          <nav>
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                className={`tab-button ${active === t.id ? 'active' : ''}`}
+                onClick={() => setActive(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-note">Tip: This UI will call secured backend APIs once implemented.</div>
+        </aside>
+
+        <main className="admin-main">
+          {active === 'accounts' && (
+            ...existing accounts UI...
+          )}
+
+          {active === 'permissions' && (
+            <section className="card">
+              <div className="card-header">
+                <h3>Permissions</h3>
+                <p className="muted">Manage groups (preset filters) and assign users to them</p>
+              </div>
+              <div className="card-body split">
+                <div className="panel panel-form">
+                  <h4>Create Group</h4>
+                  <div className="form-row"><label>Name</label><input name="name" value={groupForm.name} onChange={handleGroupChange} /></div>
+                  <div className="form-row"><label>Description</label><input name="description" value={groupForm.description} onChange={handleGroupChange} /></div>
+                  <div className="form-row" style={{display:'flex',alignItems:'center',gap:'8px'}}><label style={{margin:0}}>Locked</label><input type="checkbox" name="isLocked" checked={groupForm.isLocked} onChange={handleGroupChange} /></div>
+                  <div className="form-actions"><button className="primary" onClick={createGroup}>Create Group</button></div>
+*** End Patch

@@ -7,6 +7,7 @@ using GIDataBackend.Configuration;
 // using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,7 +23,11 @@ if (builder.Environment.IsDevelopment())
 }
 
 // Add services to the container.
-builder.Services.AddControllers();
+builder.Services.AddControllers().AddJsonOptions(opts =>
+{
+    // Avoid cycles when returning entities with bi-directional navigation properties
+    opts.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+});
 
 // Configure MediaSettings from appsettings.json
 builder.Services.Configure<MediaSettings>(
@@ -36,6 +41,7 @@ builder.Services.AddDbContext<GIDataContext>(options =>
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IGIDataService, GIDataService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IGroupService, GroupService>();
 
 // TEMPORARILY COMMENTED OUT - JWT Configuration
 /*

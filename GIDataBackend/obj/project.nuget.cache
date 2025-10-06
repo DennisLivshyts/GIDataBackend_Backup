@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "m37yu0D8/os=",
+  "dgSpecHash": "Ox0FWjhaMOM=",
   "success": true,
-  "projectFilePath": "D:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj",
+  "projectFilePath": "d:\\GIDataPortalLocal\\GIDataBackend\\GIDataBackend\\GIDataBackend.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\gidata\\.nuget\\packages\\azure.core\\1.38.0\\azure.core.1.38.0.nupkg.sha512",
     "C:\\Users\\gidata\\.nuget\\packages\\azure.identity\\1.11.4\\azure.identity.1.11.4.nupkg.sha512",

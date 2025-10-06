@@ -1,0 +1,106 @@
+Update instructions and code for ReportsTable.jsx
+
+What this patch does
+- Adds a small helper to detect the current user's id from either localStorage('userId') or by decoding the JWT stored in localStorage('jwt').
+- Modifies `fetchReports()` to include `?userId={id}` when calling `/api/GIData` so the backend will return the appropriate pre-split table for the user.
+
+How to apply
+1. Open your frontend file:
+   d:\GIDataPortalLocal\GIDataFrontEnd\GiDataFrontEnd\src\components\ReportsTable.jsx
+2. Find the existing `fetchReports` function near the top of the file (search for `const fetchReports = async () => {`).
+3. Replace the entire function body with the `fetchReports` implementation below.
+4. Also add the helper `getCurrentUserId()` shown below near the top of the component (for example, just above `fetchReports`).
+
+New helper to insert:
+
+// Try to obtain the current authenticated user's id. Two strategies:
+// 1) read `localStorage['userId']` if you store it on login
+// 2) decode JWT from localStorage['jwt'] and inspect common claims: 'id', 'userId', 'sub'
+const getCurrentUserId = () => {
+  try {
+    const localId = localStorage.getItem('userId');
+    if (localId) return localId;
+
+    const token = localStorage.getItem('jwt');
+    if (!token) return null;
+    // JWT format: header.payload.signature
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    const payload = parts[1];
+    const json = JSON.parse(decodeURIComponent(atob(payload).split('').map(function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join('')));
+    return json.id ?? json.userId ?? json.sub ?? null;
+  } catch (err) {
+    console.warn('Failed to parse JWT for userId', err);
+    return null;
+  }
+};
+
+Replace `fetchReports` with this implementation:
+
+const fetchReports = async () => {
+  setLoading(true);
+  setError(null);
+  try {
+    const token = localStorage.getItem('jwt');
+    const userId = getCurrentUserId();
+    let url = '/api/GIData';
+    if (userId) {
+      // append userId so backend will pick the right pre-split table
+      url += `?userId=${encodeURIComponent(userId)}`;
+    }
+
+    const headers = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const resp = await fetch(url, { headers });
+    if (!resp.ok) throw new Error('Failed to load reports');
+    const data = await resp.json();
+
+    // Normalize fields if backend uses PascalCase (server returns DTOs)
+    const normalized = Array.isArray(data) ? data.map(r => {
+      // Some servers return PascalCase keys — normalize to camelCase used by the component
+      return {
+        procedureID: r.ProcedureID ?? r.procedureID ?? r.procedureId ?? r.ProcedureId,
+        patientId: r.PatientId ?? r.patientId ?? r.patientID,
+        lastName: r.LastName ?? r.lastName ?? r.last_name ?? r.last,
+        firstName: r.FirstName ?? r.firstName,
+        mrn: r.MRN ?? r.mrn,
+        dob: r.DOB ?? r.dob,
+        examDate: r.ExamDate ?? r.examDate,
+        procedureType: r.ProcedureType ?? r.procedureType,
+        attending: r.Attending ?? r.attending,
+        imageDirectory: r.Image_Directory ?? r.imageDirectory ?? r.imageDirectory,
+        imageCount: r.Image_Count ?? r.imageCount ?? r.imageCount,
+        imageFound: r.Image_Found ?? r.imageFound ?? r.imageFound,
+        videoFound: r.Video_Found ?? r.videoFound ?? r.videoFound,
+        pdfFound: r.PDF_Found ?? r.pdfFound ?? r.pdfFound,
+        videoDirectory: r.Video_Directory ?? r.videoDirectory,
+        videoCount: r.Video_Count ?? r.videoCount,
+        facility: r.Facility ?? r.facility,
+        PDFDirectory: r.PDF_Directory ?? r.pdfDirectory,
+        PDFFileName: r.PDF_FileName ?? r.pdfFileName,
+        department: r.Department ?? r.department,
+        impressions: r.Impressions ?? r.impressions,
+        report: r.Report ?? r.report,
+        RPTImages: r.RPTImages ?? r.rptImages
+      };
+    }) : [];
+
+    setReports(normalized);
+  } catch (err) {
+    console.error('Error loading reports', err);
+    setError('Failed to load reports');
+  } finally {
+    setLoading(false);
+  }
+};
+
+Notes and testing
+- If you already save current user's id to localStorage on login (key `userId`) this will be used first.
+- If not, the JWT parser tries to decode the token and extract `id`, `userId` or `sub` from the payload.
+- If neither is available we fall back to the old behavior (no userId query param) and backend will return the All table.
+- After pasting changes, restart your frontend dev server and open the Reports page while signed in — the frontend will call `/api/GIData?userId=...` and the backend will return rows from the correct pre-split table.
+
+If you want, I can also prepare a full file replacement for `ReportsTable.jsx` (paste-ready) — tell me if you prefer that and I'll create it. 
