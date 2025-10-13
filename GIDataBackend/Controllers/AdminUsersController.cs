@@ -12,7 +12,8 @@ namespace GIDataBackend.Controllers
     public class AdminUsersController : ControllerBase
     {
         private readonly IUserService _service;
-        public AdminUsersController(IUserService service) => _service = service;
+        private readonly GIDataBackend.Services.IAuditService _audit;
+        public AdminUsersController(IUserService service, GIDataBackend.Services.IAuditService audit) { _service = service; _audit = audit; }
 
         [HttpGet]
         public async Task<IActionResult> GetAll() => Ok(await _service.GetAllAsync());
@@ -25,6 +26,22 @@ namespace GIDataBackend.Controllers
             try
             {
                 var created = await _service.CreateAsync(dto, createdBy);
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "CreateUser",
+                        Entity = "User",
+                        EntityId = created.Username,
+                        Details = $"User created by {createdBy}",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
+
                 return CreatedAtAction(nameof(GetAll), null, created);
             }
             catch (InvalidOperationException ex)
@@ -38,7 +55,59 @@ namespace GIDataBackend.Controllers
         {
             var deleted = await _service.DeleteAsync(username);
             if (!deleted) return NotFound();
+            try
+            {
+                var entry = new GIDataBackend.Models.AuditEntry
+                {
+                    Action = "DeleteUser",
+                    Entity = "User",
+                    EntityId = username,
+                    Details = "Admin deleted user",
+                    IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    UserAgent = Request.Headers["User-Agent"].ToString()
+                };
+                if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                await _audit.RecordAsync(entry);
+            }
+            catch { }
+
             return NoContent();
+        }
+
+        [HttpPut("{username}")]
+        public async Task<IActionResult> Update(string username, [FromBody] UserCreateDto dto)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+            var updatedBy = User?.Identity?.Name ?? "system";
+            try
+            {
+                var updated = await _service.UpdateAsync(username, dto, updatedBy);
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "UpdateUser",
+                        Entity = "User",
+                        EntityId = updated.Username,
+                        Details = $"User updated by {updatedBy}",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
+
+                return Ok(updated);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
         }
     }
 }

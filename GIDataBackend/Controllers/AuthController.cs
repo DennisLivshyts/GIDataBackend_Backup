@@ -8,11 +8,13 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
     private readonly ILogger<AuthController> _logger;
+    private readonly GIDataBackend.Services.IAuditService _audit;
 
-    public AuthController(IAuthService auth, ILogger<AuthController> logger)
+    public AuthController(IAuthService auth, ILogger<AuthController> logger, GIDataBackend.Services.IAuditService audit)
     {
         _auth = auth;
         _logger = logger;
+        _audit = audit;
     }
 
     [HttpPost("login")]
@@ -52,7 +54,10 @@ public class AuthController : ControllerBase
             var response = new { 
                 token, 
                 user = new {
+                    id = user.Id,
                     username = user.Username,
+                    firstName = user.FirstName,
+                    lastName = user.LastName,
                     email = user.Email,
                     isAdmin = user.IsAdmin,
                     title = user.Title
@@ -60,6 +65,28 @@ public class AuthController : ControllerBase
             };
             
             _logger.LogInformation("Returning successful response");
+
+            // Record login audit
+            try
+            {
+                var entry = new GIDataBackend.Models.AuditEntry
+                {
+                    Username = user.Username,
+                    UserId = user.Id,
+                    Action = "Login",
+                    Entity = "User",
+                    EntityId = user.Id.ToString(),
+                    IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                    UserAgent = Request.Headers["User-Agent"].ToString(),
+                    Details = "Successful login"
+                };
+                await _audit.RecordAsync(entry);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to record login audit");
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -98,6 +125,38 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Exception in ping endpoint");
+            return StatusCode(500, new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        try
+        {
+            var username = User?.Identity?.Name ?? Request.Headers["X-Username"].ToString();
+            var userIdClaim = User?.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            int? userId = null;
+            if (int.TryParse(userIdClaim, out var parsed)) userId = parsed;
+
+            var entry = new GIDataBackend.Models.AuditEntry
+            {
+                Username = username,
+                UserId = userId,
+                Action = "Logout",
+                Entity = "User",
+                EntityId = userId?.ToString(),
+                IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                UserAgent = Request.Headers["User-Agent"].ToString(),
+                Details = "User requested logout"
+            };
+            try { await _audit.RecordAsync(entry); } catch (Exception ex) { _logger.LogWarning(ex, "Failed to record logout audit"); }
+
+            return Ok(new { message = "Logged out" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Logout failed");
             return StatusCode(500, new { message = ex.Message });
         }
     }

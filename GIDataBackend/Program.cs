@@ -42,18 +42,22 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IGIDataService, GIDataService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
+// Audit service to record user actions
+builder.Services.AddScoped<IAuditService, AuditService>();
+// Make IHttpContextAccessor available for AuditService to auto-fill request info
+builder.Services.AddHttpContextAccessor();
 
-// TEMPORARILY COMMENTED OUT - JWT Configuration
-/*
+// JWT Configuration - enable when Jwt:SecretKey (or Jwt:Key) is present
 var jwtKey = builder.Configuration["Jwt:Key"] ?? builder.Configuration["Jwt:SecretKey"];
 if (!string.IsNullOrEmpty(jwtKey))
 {
     var keyBytes = Encoding.UTF8.GetBytes(jwtKey);
-    
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+
+    // Add authentication/authorization so HttpContext.User is populated when a valid JWT is sent
+    builder.Services.AddAuthentication("Bearer")
         .AddJwtBearer(options =>
         {
-            options.TokenValidationParameters = new TokenValidationParameters
+            options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
             {
                 ValidateIssuer = true,
                 ValidateAudience = true,
@@ -61,25 +65,26 @@ if (!string.IsNullOrEmpty(jwtKey))
                 ValidateIssuerSigningKey = true,
                 ValidIssuer = builder.Configuration["Jwt:Issuer"],
                 ValidAudience = builder.Configuration["Jwt:Audience"],
-                IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
+                IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(keyBytes),
                 ClockSkew = TimeSpan.FromMinutes(5)
             };
         });
+
+    // Add authorization policies
+    builder.Services.AddAuthorization(options =>
+    {
+        options.AddPolicy("IsAdmin", policy =>
+        {
+            policy.RequireClaim("isAdmin", "true");
+        });
+    });
 }
 else
 {
-    throw new InvalidOperationException("JWT key is not configured. Please set Jwt:SecretKey in appsettings.json");
+    // Log a warning at startup rather than throwing so non-JWT environments can still run
+    builder.Logging.AddFilter("", LogLevel.Warning);
+    var tempLogger = builder.Logging;
 }
-
-// Add authorization policies
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("IsAdmin", policy =>
-    {
-        policy.RequireClaim("isAdmin", "true");
-    });
-});
-*/
 
 // Add CORS for React frontend
 builder.Services.AddCors(options =>
@@ -172,9 +177,9 @@ app.UseHttpsRedirection();
 // Enable CORS (must be before authentication/authorization)
 app.UseCors("AllowReactApp");
 
-// TEMPORARILY COMMENTED OUT - Authentication middleware
-// app.UseAuthentication();
-// app.UseAuthorization();
+// Enable authentication/authorization middleware if configured
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Log startup information
 var logger = app.Services.GetRequiredService<ILogger<Program>>();

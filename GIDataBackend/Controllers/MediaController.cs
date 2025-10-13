@@ -15,21 +15,24 @@ namespace GIDataBackend.Controllers
         private readonly MediaSettings _mediaSettings;
         private readonly IGIDataService _giDataService;
         private readonly FileExtensionContentTypeProvider _contentTypeProvider;
-        private readonly ILogger<MediaController> _logger;
+    private readonly ILogger<MediaController> _logger;
+    private readonly GIDataBackend.Services.IAuditService _audit;
 
         public MediaController(
             IOptions<MediaSettings> mediaSettings,
             IGIDataService giDataService,
-            ILogger<MediaController> logger)
+            ILogger<MediaController> logger,
+            GIDataBackend.Services.IAuditService audit)
         {
             _mediaSettings = mediaSettings.Value;
             _giDataService = giDataService;
             _logger = logger;
+            _audit = audit;
             _contentTypeProvider = new FileExtensionContentTypeProvider();
         }
 
         // Resolve a database/UNC path to a local filesystem path using ImageBasePath/VideoBasePath if present
-        private string ResolveLocalPath(string dbPath, bool forVideo = false)
+        private string? ResolveLocalPath(string dbPath, bool forVideo = false)
         {
             if (string.IsNullOrWhiteSpace(dbPath)) return null;
 
@@ -86,7 +89,7 @@ namespace GIDataBackend.Controllers
             {
                 _logger.LogInformation("ServeVideo called with path: {Path}", path);
 
-                var fullPath = ResolveLocalPath(path, forVideo: true);
+                var fullPath = ResolveLocalPath(path ?? string.Empty, forVideo: true);
 
                 // If the exact file doesn't exist, try different video formats
                 if (!System.IO.File.Exists(fullPath))
@@ -113,6 +116,28 @@ namespace GIDataBackend.Controllers
                 }
 
                 _logger.LogInformation("Serving video file: {FullPath}", fullPath);
+
+                // Audit: video view/download
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "ViewMedia",
+                        Entity = "Video",
+                        EntityId = Path.GetFileName(fullPath),
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString(),
+                        Details = $"Served video path={fullPath}"
+                    };
+                    if (User?.Identity?.IsAuthenticated == true)
+                    {
+                        entry.Username = User.Identity.Name;
+                        var idClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                        if (int.TryParse(idClaim, out var uid)) entry.UserId = uid;
+                    }
+                    await _audit.RecordAsync(entry);
+                }
+                catch (Exception ex) { _logger.LogWarning(ex, "Failed to record media audit"); }
 
                 var extension = Path.GetExtension(fullPath).ToLower();
                 var contentType = extension switch
@@ -148,7 +173,7 @@ namespace GIDataBackend.Controllers
                 }
 
                 string dbPath = report.ImageDirectory.Trim();
-                var candidateDir = ResolveLocalPath(dbPath, forVideo: false);
+                var candidateDir = ResolveLocalPath(dbPath ?? string.Empty, forVideo: false);
 
                 _logger.LogInformation("Getting images for procedure {Id}. DB path='{DbPath}', mappedDir='{Dir}'", procedureId, dbPath, candidateDir);
 
@@ -171,10 +196,23 @@ namespace GIDataBackend.Controllers
                     .OrderBy(fi => fi.Name)
                     .ToArray();
 
+                // Build optional audit query suffix from current user (best-effort)
+                string auditSuffix = string.Empty;
+                try {
+                    if (User?.Identity?.IsAuthenticated == true)
+                    {
+                        var name = Uri.EscapeDataString(User.Identity.Name ?? string.Empty);
+                        var idClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                        var idPart = string.Empty;
+                        if (int.TryParse(idClaim, out var pid)) idPart = $"&auditUserId={pid}";
+                        if (!string.IsNullOrWhiteSpace(name)) auditSuffix = $"?auditUser={name}{idPart}";
+                    }
+                } catch { }
+
                 var images = files.Select(fi =>
                 {
                     var encodedName = Uri.EscapeDataString(fi.Name);
-                    var url = $"/api/media/image/{procedureId}/{encodedName}";
+                    var url = $"/api/media/image/{procedureId}/{encodedName}{auditSuffix}";
                     return new
                     {
                         url,
@@ -183,6 +221,23 @@ namespace GIDataBackend.Controllers
                         lastModified = fi.LastWriteTimeUtc
                     };
                 }).ToList();
+
+                // Audit: listed images for procedure
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "ListMedia",
+                        Entity = "Image",
+                        EntityId = procedureId.ToString(),
+                        Details = $"Listed {images.Count} images",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
 
                 return Ok(new { images });
             }
@@ -209,7 +264,7 @@ namespace GIDataBackend.Controllers
                 }
 
                 var dbPath = report.ImageDirectory;
-                var dir = ResolveLocalPath(dbPath);
+                var dir = ResolveLocalPath(dbPath ?? string.Empty);
                 _logger.LogInformation("GetImage called for procedure {ProcedureId}. DB path='{DbPath}', resolvedDir='{Dir}', requestedFile='{FileName}'", procedureId, dbPath, dir, fileName);
 
                 if (string.IsNullOrWhiteSpace(dir))
@@ -271,6 +326,23 @@ namespace GIDataBackend.Controllers
 
                 var bytes = System.IO.File.ReadAllBytes(candidateFullPath);
                 _logger.LogInformation("GetImage: Serving file {FullPath} ({Length} bytes)", candidateFullPath, bytes.Length);
+                // Audit: image view/download
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "ViewMedia",
+                        Entity = "Image",
+                        EntityId = Path.GetFileName(candidateFullPath),
+                        Details = $"Served image for procedure {procedureId}",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
+
                 return File(bytes, contentType);
             }
             catch (Exception ex)
@@ -279,6 +351,8 @@ namespace GIDataBackend.Controllers
                 return StatusCode(500, $"Error serving image: {ex.Message}");
             }
         }
+
+        // audit inside GetImage success path: we already have return File(bytes,...). To avoid duplicating code, insert audit before that return above.
 
         [HttpGet("image/legacy")]
         public IActionResult GetImageLegacy([FromQuery] string filePath)
@@ -291,7 +365,7 @@ namespace GIDataBackend.Controllers
             var decoded = Uri.UnescapeDataString(filePath);
             _logger?.LogInformation("GetImageLegacy called with path: {Path}", decoded);
 
-            string candidate = null;
+            string? candidate = null;
 
             // If the decoded path is already an absolute path and exists, use it
             if (Path.IsPathRooted(decoded) && System.IO.File.Exists(decoded))
@@ -312,7 +386,7 @@ namespace GIDataBackend.Controllers
                 }
 
                 // Try resolving via configured base paths
-                var resolved = ResolveLocalPath(clean, forVideo: false);
+                var resolved = ResolveLocalPath(clean ?? string.Empty, forVideo: false);
                 if (!string.IsNullOrWhiteSpace(resolved))
                 {
                     // If resolved points to a file, use it
@@ -407,7 +481,7 @@ namespace GIDataBackend.Controllers
                     _logger.LogWarning("GetPdfsForProcedure: No PDF directory configured for procedure {Id}", procedureId);
                     return NotFound(new { pdfs = Array.Empty<object>() });
                 }
-                var candidateDir = ResolveLocalPath(dbPath);
+                var candidateDir = ResolveLocalPath(dbPath ?? string.Empty);
                 if (string.IsNullOrWhiteSpace(candidateDir) || !Directory.Exists(candidateDir))
                 {
                     _logger.LogWarning("Mapped PDF directory does not exist: {Dir}", candidateDir);
@@ -420,12 +494,16 @@ namespace GIDataBackend.Controllers
                     .OrderBy(fi => fi.Name)
                     .ToArray();
 
+                // attach audit suffix if we have a current user
+                string pdfAuditSuffix = string.Empty;
+                try { if (User?.Identity?.IsAuthenticated == true) { var nm = Uri.EscapeDataString(User.Identity.Name ?? string.Empty); var idClaim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; var idPart = int.TryParse(idClaim, out var pid) ? $"?auditUserId={pid}" : ""; if (!string.IsNullOrWhiteSpace(nm)) pdfAuditSuffix = $"?auditUser={nm}{(idPart.StartsWith("?")? idPart.Replace("?","&") : idPart)}"; } } catch {}
+
                 var results = pdfFiles.Select(fi => new
                 {
                     fileName = fi.Name,
                     fileSize = fi.Length,
                     lastModified = fi.LastWriteTimeUtc,
-                    url = $"/api/media/pdf/{procedureId}/{Uri.EscapeDataString(fi.Name)}"
+                    url = $"/api/media/pdf/{procedureId}/{Uri.EscapeDataString(fi.Name)}{pdfAuditSuffix}"
                 }).ToList();
 
                 return Ok(new { pdfs = results });
@@ -453,7 +531,7 @@ namespace GIDataBackend.Controllers
 
                 // Prefer PDF_Directory on the report. Fall back to ImageDirectory/VideoDirectory
                 var dbPath = report.PDFDirectory ?? report.ImageDirectory ?? report.VideoDirectory ?? string.Empty;
-                var dir = ResolveLocalPath(dbPath);
+                var dir = ResolveLocalPath(dbPath ?? string.Empty);
 
                 var decoded = Uri.UnescapeDataString(fileName ?? string.Empty);
 
@@ -525,6 +603,23 @@ namespace GIDataBackend.Controllers
                     }
 
                     _logger.LogInformation("GetPdf: Serving file {Path} size={Size}", candidateFullPath, new FileInfo(candidateFullPath).Length);
+                    // Audit: pdf view/download
+                    try
+                    {
+                        var entry = new GIDataBackend.Models.AuditEntry
+                        {
+                            Action = "ViewMedia",
+                            Entity = "PDF",
+                            EntityId = Path.GetFileName(candidateFullPath),
+                            Details = $"Served PDF for procedure {procedureId}",
+                            IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                            UserAgent = Request.Headers["User-Agent"].ToString()
+                        };
+                        if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                        await _audit.RecordAsync(entry);
+                    }
+                    catch { }
+
                     return File(fileStream, contentType, Path.GetFileName(candidateFullPath));
                 }
                 catch (UnauthorizedAccessException uaEx)
@@ -550,7 +645,7 @@ namespace GIDataBackend.Controllers
         {
             try
             {
-                var fullPath = ResolveLocalPath(filePath, forVideo: true);
+                var fullPath = ResolveLocalPath(filePath ?? string.Empty, forVideo: true);
 
                 if (!System.IO.File.Exists(fullPath))
                 {
@@ -609,7 +704,7 @@ namespace GIDataBackend.Controllers
         /// Stream a PDF by passing the DB/UNC path (encoded). This supports DB rows that store full UNC paths.
         /// </summary>
     [HttpGet("pdf-by-path")]
-    public IActionResult GetPdfByPath([FromQuery] int procedureId, [FromQuery] string path)
+    public async Task<IActionResult> GetPdfByPath([FromQuery] int procedureId, [FromQuery] string path)
         {
             try
             {
@@ -619,7 +714,7 @@ namespace GIDataBackend.Controllers
                 _logger.LogInformation("GetPdfByPath: procedure={ProcedureId} requestedDbPath={Path}", procedureId, decoded);
 
                 // Resolve the DB path to local filesystem path
-                var candidate = ResolveLocalPath(decoded);
+                var candidate = ResolveLocalPath(decoded ?? string.Empty);
 
                 // If ResolveLocalPath didn't produce a file, maybe the DB path already included filename
                 if (string.IsNullOrWhiteSpace(candidate) || !System.IO.File.Exists(candidate))
@@ -649,6 +744,23 @@ namespace GIDataBackend.Controllers
                 }
 
                 var stream = new FileStream(candidate, FileMode.Open, FileAccess.Read, FileShare.Read);
+                // Audit: pdf-by-path
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "ViewMedia",
+                        Entity = "PDF",
+                        EntityId = Path.GetFileName(candidate),
+                        Details = $"Served PDF by path for procedure {procedureId}",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
+
                 return File(stream, "application/pdf", Path.GetFileName(candidate));
             }
             catch (Exception ex)
@@ -706,7 +818,7 @@ namespace GIDataBackend.Controllers
                     cleanPath = cleanPath.Substring("//MBENDOWAP001/".Length);
                 }
 
-                var localPath = ResolveLocalPath(cleanPath, forVideo: true);
+                var localPath = ResolveLocalPath(cleanPath ?? string.Empty, forVideo: true);
 
                 if (!Directory.Exists(localPath))
                 {
@@ -783,7 +895,7 @@ namespace GIDataBackend.Controllers
 
                 if (string.IsNullOrWhiteSpace(dbPath)) return BadRequest(new { error = "path or procedureId is required" });
 
-                var resolved = ResolveLocalPath(dbPath, forVideo: false);
+                var resolved = ResolveLocalPath(dbPath ?? string.Empty, forVideo: false);
                 var exists = !string.IsNullOrWhiteSpace(resolved) && (System.IO.File.Exists(resolved) || Directory.Exists(resolved));
 
                 var sampleFiles = new string[0];

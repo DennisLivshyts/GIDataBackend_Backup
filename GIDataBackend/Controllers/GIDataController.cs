@@ -16,13 +16,15 @@ namespace GIDataBackend.Controllers
         private readonly IGroupService _groupService;
         private readonly ILogger<GIDataController> _logger;
         private readonly GIDataContext _context;
+        private readonly GIDataBackend.Services.IAuditService _audit;
 
-        public GIDataController(IGIDataService giDataService, IGroupService groupService, ILogger<GIDataController> logger, GIDataContext context)
+        public GIDataController(IGIDataService giDataService, IGroupService groupService, ILogger<GIDataController> logger, GIDataContext context, GIDataBackend.Services.IAuditService audit)
         {
             _giDataService = giDataService;
             _groupService = groupService;
             _logger = logger;
             _context = context;
+            _audit = audit;
         }
 
         // GET: api/GIData
@@ -115,6 +117,22 @@ namespace GIDataBackend.Controllers
                     }
                 }
                 var reportDtos = reports.Select(MapToDto);
+                // Audit: list reports
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "ListReports",
+                        Entity = "Report",
+                        EntityId = userId ?? string.Empty,
+                        Details = $"Returned {reportDtos.Count()} reports",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
                 return Ok(reportDtos);
             }
             catch (Exception ex)
@@ -135,6 +153,23 @@ namespace GIDataBackend.Controllers
                 {
                     return NotFound($"Report with Procedure ID {procedureId} not found");
                 }
+                // Audit: view report
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "ViewReport",
+                        Entity = "Report",
+                        EntityId = procedureId.ToString(),
+                        Details = "Viewed report details",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
+
                 return Ok(MapToDto(report));
             }
             catch (Exception ex)
@@ -308,6 +343,21 @@ namespace GIDataBackend.Controllers
 
                 var report = MapFromCreateDto(createDto);
                 var createdReport = await _giDataService.CreateReportAsync(report);
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "CreateReport",
+                        Entity = "Report",
+                        EntityId = createdReport.ProcedureID.ToString(),
+                        Details = "Created report",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
                 return CreatedAtAction(nameof(GetReport), new { procedureId = createdReport.ProcedureID }, MapToDto(createdReport));
             }
             catch (Exception ex)
@@ -337,6 +387,22 @@ namespace GIDataBackend.Controllers
                     return NotFound($"Report with Procedure ID {procedureId} not found");
                 }
 
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "UpdateReport",
+                        Entity = "Report",
+                        EntityId = procedureId.ToString(),
+                        Details = "Updated report",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
+
                 return Ok(MapToDto(updatedReport));
             }
             catch (Exception ex)
@@ -357,6 +423,22 @@ namespace GIDataBackend.Controllers
                 {
                     return NotFound($"Report with Procedure ID {procedureId} not found");
                 }
+
+                try
+                {
+                    var entry = new GIDataBackend.Models.AuditEntry
+                    {
+                        Action = "DeleteReport",
+                        Entity = "Report",
+                        EntityId = procedureId.ToString(),
+                        Details = "Deleted report",
+                        IpAddress = Request.HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        UserAgent = Request.Headers["User-Agent"].ToString()
+                    };
+                    if (User?.Identity?.IsAuthenticated == true) { entry.Username = User.Identity.Name; var idc = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; if (int.TryParse(idc, out var uid)) entry.UserId = uid; }
+                    await _audit.RecordAsync(entry);
+                }
+                catch { }
 
                 return NoContent();
             }

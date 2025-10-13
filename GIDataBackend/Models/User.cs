@@ -11,7 +11,13 @@ namespace GIDataBackend.Models
         public int Id { get; set; }
 
         [Required, MaxLength(256)]
-        public string Username { get; set; } = null!;
+            public string Username { get; set; } = null!;
+
+            [MaxLength(128)]
+            public string? FirstName { get; set; }
+
+            [MaxLength(128)]
+            public string? LastName { get; set; }
 
         [MaxLength(256)]
         public string? Email { get; set; }

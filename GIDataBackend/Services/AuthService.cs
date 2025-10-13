@@ -57,6 +57,8 @@ namespace GIDataBackend.Services
                 new Claim("isAdmin", user.IsAdmin ? "true" : "false"),
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString())
             };
+            if (!string.IsNullOrWhiteSpace(user.FirstName)) claims.Add(new Claim(ClaimTypes.GivenName, user.FirstName));
+            if (!string.IsNullOrWhiteSpace(user.LastName)) claims.Add(new Claim(ClaimTypes.Surname, user.LastName));
 
             var keyBytes = Encoding.UTF8.GetBytes(key);
             var signingKey = new SymmetricSecurityKey(keyBytes);

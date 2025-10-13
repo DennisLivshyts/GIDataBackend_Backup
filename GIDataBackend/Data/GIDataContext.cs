@@ -17,6 +17,7 @@ namespace GIDataBackend.Data
     public DbSet<FilterGroup> FilterGroups { get; set; }
         public DbSet<UserGroup> UserGroups { get; set; }
     public DbSet<GIDataBackend.Models.GIDataPdf> GIDataPdfs { get; set; }
+        public DbSet<GIDataBackend.Models.AuditEntry> AuditEntries { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -97,6 +98,8 @@ namespace GIDataBackend.Data
                 entity.Property(u => u.Username).IsRequired().HasMaxLength(256);
                 entity.Property(u => u.Email).HasMaxLength(256);
                 entity.Property(u => u.Title).HasMaxLength(128);
+                entity.Property(u => u.FirstName).HasMaxLength(128);
+                entity.Property(u => u.LastName).HasMaxLength(128);
                 entity.Property(u => u.IsAdmin).HasDefaultValue(false);
             });
 
@@ -199,6 +202,21 @@ namespace GIDataBackend.Data
                 entity.Property(e => e.PdfDirectory).HasColumnName("PDF_Directory");
             });
             
+            modelBuilder.Entity<GIDataBackend.Models.AuditEntry>(entity =>
+            {
+                entity.ToTable("AuditEntries");
+                entity.HasKey(a => a.Id);
+                entity.Property(a => a.Timestamp).HasColumnType("datetimeoffset");
+                entity.Property(a => a.Username).HasMaxLength(256);
+                entity.Property(a => a.FirstName).HasMaxLength(128);
+                entity.Property(a => a.LastName).HasMaxLength(128);
+                entity.Property(a => a.Action).IsRequired().HasMaxLength(100);
+                entity.Property(a => a.Entity).HasMaxLength(100);
+                entity.Property(a => a.EntityId).HasMaxLength(200);
+                entity.Property(a => a.IpAddress).HasMaxLength(100);
+                entity.Property(a => a.UserAgent).HasMaxLength(1024);
+                entity.Property(a => a.Details).HasColumnType("nvarchar(max)");
+            });
         }
     }
 }
