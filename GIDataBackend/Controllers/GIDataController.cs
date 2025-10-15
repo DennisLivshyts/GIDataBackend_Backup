@@ -117,6 +117,22 @@ namespace GIDataBackend.Controllers
                     }
                 }
                 var reportDtos = reports.Select(MapToDto);
+                // Debug: log sample impressions from domain and DTO for diagnosis
+                try
+                {
+                    var sampleIds = new[] { 1, 2, 3, 10, 50 }; // small set of procedure IDs to always check; adjust as needed
+                    var samples = reports.Where(r => sampleIds.Contains(r.ProcedureID)).Take(5).ToList();
+                    foreach (var s in samples)
+                    {
+                        _logger.LogInformation("GetAllReports debug: sample domain ProcedureId={ProcedureId} Impressions='{Impr}'", s.ProcedureID, s.Impressions);
+                    }
+                    var dtoList = reportDtos.Take(5).ToList();
+                    foreach (var d in dtoList)
+                    {
+                        _logger.LogInformation("GetAllReports debug: sample dto ProcedureId={ProcedureId} Impressions='{Impr}'", d.ProcedureID, d.Impressions);
+                    }
+                }
+                catch { }
                 // Audit: list reports
                 try
                 {
@@ -153,6 +169,12 @@ namespace GIDataBackend.Controllers
                 {
                     return NotFound($"Report with Procedure ID {procedureId} not found");
                 }
+                // Debug: log the domain model Impressions for this report to diagnose missing data
+                try
+                {
+                    _logger.LogInformation("GetReport debug: ProcedureId={ProcedureId} domain.Impressions='{Impr}'", procedureId, report?.Impressions);
+                }
+                catch { }
                 // Audit: view report
                 try
                 {
@@ -477,7 +499,10 @@ namespace GIDataBackend.Controllers
                 PDFDirectory = report.PDFDirectory,
                 PDFFileName = report.PDFFileName,
                 Department = report.Department,
-                Impressions = report.Impressions
+                Impressions = string.IsNullOrWhiteSpace(report.Impressions) ? null : report.Impressions.Trim()
+                ,
+                // Preserve the original untrimmed DB value for UI to display when needed
+                ImpressionsRaw = report.Impressions
             };
         }
 

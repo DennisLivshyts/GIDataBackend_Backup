@@ -27,6 +27,9 @@ builder.Services.AddControllers().AddJsonOptions(opts =>
 {
     // Avoid cycles when returning entities with bi-directional navigation properties
     opts.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
+
+    // Use camelCase names in JSON so frontend (report.impressions) matches server property Impressions
+    opts.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
 });
 
 // Configure MediaSettings from appsettings.json
@@ -44,6 +47,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 // Audit service to record user actions
 builder.Services.AddScoped<IAuditService, AuditService>();
+// Email and account-request services removed - frontend handles account-request via mailto
 // Make IHttpContextAccessor available for AuditService to auto-fill request info
 builder.Services.AddHttpContextAccessor();
 

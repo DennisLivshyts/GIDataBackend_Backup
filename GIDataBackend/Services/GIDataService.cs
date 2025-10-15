@@ -28,13 +28,26 @@ namespace GIDataBackend.Services
             // Try the partitioned tables in priority order (Pedi, NonPedi, All) and return the first match
             // Parameterize the query to avoid injection
             var pedi = await _context.GIDataReportsPedi.AsNoTracking().FirstOrDefaultAsync(r => r.ProcedureID == procedureId);
-            if (pedi != null) return MapFromPediEntity(pedi);
+            if (pedi != null)
+            {
+                try { Console.WriteLine($"GIDataService:GetReportByIdAsync - found in Pedi ProcedureID={pedi.ProcedureID} Impressions='{pedi.Impressions}'"); } catch { }
+                return MapFromPediEntity(pedi);
+            }
 
             var non = await _context.GIDataReportsNonPedi.AsNoTracking().FirstOrDefaultAsync(r => r.ProcedureID == procedureId);
-            if (non != null) return MapFromNonPediEntity(non);
+            if (non != null)
+            {
+                try { Console.WriteLine($"GIDataService:GetReportByIdAsync - found in NonPedi ProcedureID={non.ProcedureID} Impressions='{non.Impressions}'"); } catch { }
+                return MapFromNonPediEntity(non);
+            }
 
             var all = await _context.GIDataReportsAll.AsNoTracking().FirstOrDefaultAsync(r => r.ProcedureID == procedureId);
-            return all != null ? MapFromAllEntity(all) : null;
+            if (all != null)
+            {
+                try { Console.WriteLine($"GIDataService:GetReportByIdAsync - found in All ProcedureID={all.ProcedureID} Impressions='{all.Impressions}'"); } catch { }
+                return MapFromAllEntity(all);
+            }
+            return null;
         }
 
         public async Task<GIDataReport> CreateReportAsync(GIDataReport report)
@@ -250,6 +263,7 @@ namespace GIDataBackend.Services
                 InfoFileFound = e.InfoFileFound,
                 PDFDirectory = e.PDFDirectory,
                 PDFFileName = e.PDFFileName
+                ,Impressions = e.Impressions
             };
         }
 
@@ -276,6 +290,7 @@ namespace GIDataBackend.Services
                 InfoFileFound = e.InfoFileFound,
                 PDFDirectory = e.PDFDirectory,
                 PDFFileName = e.PDFFileName
+                ,Impressions = e.Impressions
             };
         }
 
@@ -302,6 +317,7 @@ namespace GIDataBackend.Services
                 InfoFileFound = e.InfoFileFound,
                 PDFDirectory = e.PDFDirectory,
                 PDFFileName = e.PDFFileName
+                ,Impressions = e.Impressions
             };
         }
     }

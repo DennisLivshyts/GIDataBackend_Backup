@@ -18,6 +18,7 @@ namespace GIDataBackend.Data
         public DbSet<UserGroup> UserGroups { get; set; }
     public DbSet<GIDataBackend.Models.GIDataPdf> GIDataPdfs { get; set; }
         public DbSet<GIDataBackend.Models.AuditEntry> AuditEntries { get; set; }
+    // AccountRequests DbSet removed (account-request handled via frontend mailto)
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -126,6 +127,7 @@ namespace GIDataBackend.Data
                 entity.Property(e => e.VideoFound).HasColumnName("Video_Found").HasColumnType("bit");
                 entity.Property(e => e.PDFFound).HasColumnName("PDF_Found").HasColumnType("bit");
                 entity.Property(e => e.InfoFileFound).HasColumnName("InfoFileFound").HasColumnType("bit");
+                entity.Property(e => e.Impressions).HasColumnName("Impressions").HasColumnType("nvarchar(max)");
             });
 
             modelBuilder.Entity<GIDataReportNonPedi>(entity =>
@@ -150,6 +152,7 @@ namespace GIDataBackend.Data
                 entity.Property(e => e.VideoFound).HasColumnName("Video_Found").HasColumnType("bit");
                 entity.Property(e => e.PDFFound).HasColumnName("PDF_Found").HasColumnType("bit");
                 entity.Property(e => e.InfoFileFound).HasColumnName("InfoFileFound").HasColumnType("bit");
+                entity.Property(e => e.Impressions).HasColumnName("Impressions");
             });
 
             modelBuilder.Entity<GIDataReportAll>(entity =>
@@ -174,6 +177,7 @@ namespace GIDataBackend.Data
                 entity.Property(e => e.VideoFound).HasColumnName("Video_Found").HasColumnType("bit");
                 entity.Property(e => e.PDFFound).HasColumnName("PDF_Found").HasColumnType("bit");
                 entity.Property(e => e.InfoFileFound).HasColumnName("InfoFileFound").HasColumnType("bit");
+                entity.Property(e => e.Impressions).HasColumnName("Impressions");
             });
             // FilterGroups and related entities
             modelBuilder.Entity<FilterGroup>(entity =>

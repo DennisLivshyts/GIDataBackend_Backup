@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("GIDataBackend")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a45c90bdd7dc7425f7d1d16a9c28bd64c40b6cc9")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+6767fc1a95b6c3ffad9098ac871cea545c76aa85")]
 [assembly: System.Reflection.AssemblyProductAttribute("GIDataBackend")]
 [assembly: System.Reflection.AssemblyTitleAttribute("GIDataBackend")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

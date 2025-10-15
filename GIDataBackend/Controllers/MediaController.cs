@@ -47,6 +47,62 @@ namespace GIDataBackend.Controllers
                                           .Replace('\\', Path.DirectorySeparatorChar)
                                           .TrimEnd(Path.DirectorySeparatorChar);
                 _logger?.LogDebug("ResolveLocalPath: detected absolute/UNC path. normalized='{Normalized}'", normalizedUnc);
+                // If this UNC references a known server/share that we host locally (legacy UNC),
+                // map it into the configured ImageBasePath/VideoBasePath so the API can access files
+                // stored on a local drive (e.g. D:\Pentax\...)
+                try
+                {
+                    // Example UNC roots we may need to map: \\MBENDOWAP001\Pentax\... or \\MBENDOWAP001\Video\...
+                    // Normalize a couple of known share roots and map them into the configured base paths.
+                    var serverRoot = "\\\\MBENDOWAP001"; // literal \\\\MBENDOWAP001
+
+                    // Helper to attempt mapping when normalizedUnc starts with a known prefix
+                    string? TryMap(string prefixShareName, string? basePath)
+                    {
+                        if (string.IsNullOrWhiteSpace(basePath)) return null;
+                        var uncPrefixFull = serverRoot + Path.DirectorySeparatorChar + prefixShareName;
+                        if (normalizedUnc.StartsWith(uncPrefixFull, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var relative = normalizedUnc.Substring(uncPrefixFull.Length).TrimStart(Path.DirectorySeparatorChar);
+                            var baseTrimmed = basePath.TrimEnd(Path.DirectorySeparatorChar);
+                            var mapped1 = Path.Combine(baseTrimmed, relative ?? string.Empty);
+                            var mapped2 = Path.Combine(baseTrimmed, prefixShareName, relative ?? string.Empty);
+
+                            // Prefer a mapping that actually exists on disk
+                            try
+                            {
+                                if (Directory.Exists(mapped1) || System.IO.File.Exists(mapped1)) return mapped1;
+                                if (Directory.Exists(mapped2) || System.IO.File.Exists(mapped2)) return mapped2;
+                            }
+                            catch { }
+
+                            // If neither exists, return the primary mapping (preserve prior behavior)
+                            return mapped1;
+                        }
+                        return null;
+                    }
+
+                    // Try mapping common image share names
+                    var mappedImage = TryMap("Pentax", _mediaSettings?.ImageBasePath);
+                    if (!forVideo && mappedImage != null)
+                    {
+                        _logger?.LogInformation("ResolveLocalPath: mapped UNC '{UNC}' -> '{Mapped}' using ImageBasePath", normalizedUnc, mappedImage);
+                        return mappedImage;
+                    }
+
+                    // Try mapping common video share names
+                    var mappedVideo = TryMap("Video", _mediaSettings?.VideoBasePath);
+                    if (forVideo && mappedVideo != null)
+                    {
+                        _logger?.LogInformation("ResolveLocalPath: mapped UNC '{UNC}' -> '{Mapped}' using VideoBasePath", normalizedUnc, mappedVideo);
+                        return mappedVideo;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning(ex, "ResolveLocalPath: mapping UNC to local base path failed for '{DbPath}'", dbPath);
+                }
+
                 return normalizedUnc;
             }
 

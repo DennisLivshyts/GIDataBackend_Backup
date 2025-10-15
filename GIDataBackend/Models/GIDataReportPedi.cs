@@ -74,5 +74,8 @@ namespace GIDataBackend.Models
         [Column("PDF_FileName")]
         [StringLength(200)]
         public string? PDFFileName { get; set; }
+
+        [Column("Impressions")]
+        public string? Impressions { get; set; }
     }
 }

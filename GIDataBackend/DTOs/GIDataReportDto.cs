@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 
 namespace GIDataBackend.DTOs
 {
@@ -27,6 +28,13 @@ namespace GIDataBackend.DTOs
         public string? RPTImages { get; set; }
         public string? Report { get; set; }
         public string? Department { get; set; }
-        public string? Impressions { get; set; }
+    [JsonPropertyName("impressions")]
+    public string? Impressions { get; set; }
+
+    // Preserve the original stored impressions text (untrimmed) so frontend
+    // can display the exact DB value when requested. Serialized as camelCase
+    // to match the React component expectation (`impressionsRaw`).
+    [JsonPropertyName("impressionsRaw")]
+    public string? ImpressionsRaw { get; set; }
     }
 }
