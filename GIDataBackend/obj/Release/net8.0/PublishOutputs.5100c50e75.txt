@@ -7,6 +7,8 @@ D:\GIDataProd\Backend\publish_tmp\GIDataBackend.runtimeconfig.json
 D:\GIDataProd\Backend\publish_tmp\GIDataBackend.pdb
 D:\GIDataProd\Backend\publish_tmp\Azure.Core.dll
 D:\GIDataProd\Backend\publish_tmp\Azure.Identity.dll
+D:\GIDataProd\Backend\publish_tmp\BouncyCastle.Cryptography.dll
+D:\GIDataProd\Backend\publish_tmp\MailKit.dll
 D:\GIDataProd\Backend\publish_tmp\Microsoft.AspNetCore.Authentication.JwtBearer.dll
 D:\GIDataProd\Backend\publish_tmp\Microsoft.AspNetCore.OpenApi.dll
 D:\GIDataProd\Backend\publish_tmp\Microsoft.AspNetCore.Server.Kestrel.Transport.Abstractions.dll
@@ -39,6 +41,7 @@ D:\GIDataProd\Backend\publish_tmp\Microsoft.IdentityModel.Tokens.dll
 D:\GIDataProd\Backend\publish_tmp\Microsoft.OpenApi.dll
 D:\GIDataProd\Backend\publish_tmp\Microsoft.SqlServer.Server.dll
 D:\GIDataProd\Backend\publish_tmp\Microsoft.Win32.SystemEvents.dll
+D:\GIDataProd\Backend\publish_tmp\MimeKit.dll
 D:\GIDataProd\Backend\publish_tmp\Swashbuckle.AspNetCore.Swagger.dll
 D:\GIDataProd\Backend\publish_tmp\Swashbuckle.AspNetCore.SwaggerGen.dll
 D:\GIDataProd\Backend\publish_tmp\Swashbuckle.AspNetCore.SwaggerUI.dll

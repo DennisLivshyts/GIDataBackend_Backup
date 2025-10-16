@@ -51,6 +51,10 @@ builder.Services.AddScoped<IAuditService, AuditService>();
 // Make IHttpContextAccessor available for AuditService to auto-fill request info
 builder.Services.AddHttpContextAccessor();
 
+// SMTP configuration and account-request service
+builder.Services.Configure<GIDataBackend.Configuration.SmtpSettings>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddScoped<GIDataBackend.Services.IAccountRequestService, GIDataBackend.Services.AccountRequestService>();
+
 // JWT Configuration - enable when Jwt:SecretKey (or Jwt:Key) is present
 var jwtKey = builder.Configuration["Jwt:Key"] ?? builder.Configuration["Jwt:SecretKey"];
 if (!string.IsNullOrEmpty(jwtKey))

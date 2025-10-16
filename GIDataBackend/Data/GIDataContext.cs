@@ -18,7 +18,6 @@ namespace GIDataBackend.Data
         public DbSet<UserGroup> UserGroups { get; set; }
     public DbSet<GIDataBackend.Models.GIDataPdf> GIDataPdfs { get; set; }
         public DbSet<GIDataBackend.Models.AuditEntry> AuditEntries { get; set; }
-    // AccountRequests DbSet removed (account-request handled via frontend mailto)
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -221,6 +220,7 @@ namespace GIDataBackend.Data
                 entity.Property(a => a.UserAgent).HasMaxLength(1024);
                 entity.Property(a => a.Details).HasColumnType("nvarchar(max)");
             });
+            // AccountRequests table removed - account-request handled via SMTP only
         }
     }
 }

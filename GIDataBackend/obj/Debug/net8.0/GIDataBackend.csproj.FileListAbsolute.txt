@@ -178,3 +178,6 @@ D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Debug\net8.0\runtimes\linux
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Debug\net8.0\runtimes\osx\lib\net8.0\System.DirectoryServices.Protocols.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Debug\net8.0\runtimes\win\lib\net8.0\System.DirectoryServices.Protocols.dll
 d:\GIDataPortalLocal\GIDataBackend\GIDataBackend\obj\Debug\net8.0\GIDataBackend.sourcelink.json
+D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Debug\net8.0\BouncyCastle.Cryptography.dll
+D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Debug\net8.0\MailKit.dll
+D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Debug\net8.0\MimeKit.dll

@@ -1,0 +1,2 @@
+-- AccountRequests table SQL removed.
+-- This project no longer persists account requests. The endpoint sends email via SMTP only.

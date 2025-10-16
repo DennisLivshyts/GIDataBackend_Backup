@@ -7,6 +7,8 @@ D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\GIDa
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\GIDataBackend.pdb
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Azure.Core.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Azure.Identity.dll
+D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\BouncyCastle.Cryptography.dll
+D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\MailKit.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Microsoft.AspNetCore.Authentication.JwtBearer.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Microsoft.AspNetCore.OpenApi.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Microsoft.AspNetCore.Server.Kestrel.Transport.Abstractions.dll
@@ -39,6 +41,7 @@ D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Micr
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Microsoft.OpenApi.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Microsoft.SqlServer.Server.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Microsoft.Win32.SystemEvents.dll
+D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\MimeKit.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Swashbuckle.AspNetCore.Swagger.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Swashbuckle.AspNetCore.SwaggerGen.dll
 D:\GIDataPortalLocal\GIDataBackend\GIDataBackend\bin\Release\net8.0\publish\Swashbuckle.AspNetCore.SwaggerUI.dll
