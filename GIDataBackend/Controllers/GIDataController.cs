@@ -27,14 +27,15 @@ namespace GIDataBackend.Controllers
             _audit = audit;
         }
 
-        // GET: api/GIData
-        [HttpGet]
-        public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetAllReports([FromQuery] string? userId)
+    // POST: api/GIData/list (was GET before; changed to POST for security)
+    [HttpPost("list")]
+    public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetAllReports([FromBody] GIDataBackend.DTOs.GetAllReportsRequest? request)
         {
             try
             {
-                IEnumerable<GIDataReport> reports;
-                if (!string.IsNullOrWhiteSpace(userId))
+        var userId = request?.UserId;
+        IEnumerable<GIDataReport> reports;
+        if (!string.IsNullOrWhiteSpace(userId))
                 {
                     // Resolve string userId to numeric DB id (accept either an int id or a username)
                     int resolvedId;
@@ -159,7 +160,7 @@ namespace GIDataBackend.Controllers
         }
 
         // GET: api/GIData/5
-        [HttpGet("{procedureId}")]
+    [HttpPost("{procedureId}")]
         public async Task<ActionResult<GIDataReportDto>> GetReport(int procedureId)
         {
             try
@@ -202,7 +203,7 @@ namespace GIDataBackend.Controllers
         }
 
         // GET: api/GIData/patient/123
-        [HttpGet("patient/{patientId}")]
+    [HttpPost("patient/{patientId}")]
         public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetReportsByPatientId(int patientId)
         {
             try
@@ -219,7 +220,7 @@ namespace GIDataBackend.Controllers
         }
 
         // GET: api/GIData/mrn/12345
-        [HttpGet("mrn/{mrn}")]
+    [HttpPost("mrn/{mrn}")]
         public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetReportsByMRN(string mrn)
         {
             try
@@ -236,13 +237,14 @@ namespace GIDataBackend.Controllers
         }
 
         // GET: api/GIData/effective?userId=123
-        [HttpGet("effective")]
-        public async Task<IActionResult> GetEffectiveTable([FromQuery] string? userId)
+    [HttpPost("effective")]
+    public async Task<IActionResult> GetEffectiveTable([FromBody] GIDataBackend.DTOs.EffectiveTableRequest? request)
         {
             try
             {
-                int resolvedId = 0;
-                if (!string.IsNullOrWhiteSpace(userId) && int.TryParse(userId, out var parsed)) resolvedId = parsed;
+        var userId = request?.UserId;
+        int resolvedId = 0;
+        if (!string.IsNullOrWhiteSpace(userId) && int.TryParse(userId, out var parsed)) resolvedId = parsed;
                 else if (User?.Identity?.IsAuthenticated == true)
                 {
                     var claim = User.Claims.FirstOrDefault(c =>
@@ -281,7 +283,7 @@ namespace GIDataBackend.Controllers
         }
 
         // GET: api/GIData/procedure-type/Colonoscopy
-        [HttpGet("procedure-type/{procedureType}")]
+    [HttpPost("procedure-type/{procedureType}")]
         public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetReportsByProcedureType(string procedureType)
         {
             try
@@ -297,7 +299,7 @@ namespace GIDataBackend.Controllers
             }
         }
 
-        [HttpGet("health")]
+    [HttpPost("health")]
         public IActionResult Health()
         {
             return Ok(new { 
@@ -307,7 +309,7 @@ namespace GIDataBackend.Controllers
             });
         }
 
-        [HttpGet("dbtest")]
+    [HttpPost("dbtest")]
         public async Task<IActionResult> TestDatabase()
         {
             try
@@ -336,7 +338,7 @@ namespace GIDataBackend.Controllers
         }
 
         // GET: api/GIData/facility/{facility}
-        [HttpGet("facility/{facility}")]
+    [HttpPost("facility/{facility}")]
         public async Task<ActionResult<IEnumerable<GIDataReportDto>>> GetReportsByFacility(string facility)
         {
             try

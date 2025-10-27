@@ -15,8 +15,9 @@ namespace GIDataBackend.Controllers
         private readonly GIDataBackend.Services.IAuditService _audit;
         public AdminUsersController(IUserService service, GIDataBackend.Services.IAuditService audit) { _service = service; _audit = audit; }
 
-        [HttpGet]
-        public async Task<IActionResult> GetAll() => Ok(await _service.GetAllAsync());
+    // Explicit route to avoid ambiguous POST matches between list and create actions
+    [HttpPost("list")]
+    public async Task<IActionResult> GetAll() => Ok(await _service.GetAllAsync());
 
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] UserCreateDto dto)

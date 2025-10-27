@@ -128,7 +128,9 @@ builder.Services.AddCors(options =>
             .WithOrigins(origins.ToArray())
             .AllowAnyMethod()
             .AllowAnyHeader()
-            .AllowCredentials();
+            .AllowCredentials()
+            // CRITICAL: Expose headers needed for video/media streaming
+            .WithExposedHeaders("Content-Length", "Content-Range", "Content-Type", "Accept-Ranges");
     });
 });
 

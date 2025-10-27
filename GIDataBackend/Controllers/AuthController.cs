@@ -109,7 +109,7 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpGet("ping")]
+    [HttpPost("ping")]
     public IActionResult Ping() 
     {
         try
@@ -161,7 +161,7 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpGet("test-config")]
+    [HttpPost("test-config")]
     public IActionResult TestConfig([FromServices] IConfiguration config)
     {
         try

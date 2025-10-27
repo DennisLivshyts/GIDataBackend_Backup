@@ -74,21 +74,22 @@ namespace GIDataBackend.Controllers
             return Ok(new { success = true });
         }
 
-        [HttpGet("{groupId}/reports")]
+    [HttpPost("{groupId}/reports")]
         public async Task<IActionResult> GetReportsForGroup(int groupId)
         {
             var reports = await _groupService.GetReportsForGroupAsync(groupId);
             return Ok(reports);
         }
 
-        [HttpGet]
+    // Use an explicit 'list' route to separate listing from creation POSTs
+    [HttpPost("list")]
         public async Task<IActionResult> GetAllGroups()
         {
             var groups = await _groupService.GetAllGroupsAsync();
             return Ok(groups);
         }
 
-        [HttpGet("{groupId}")]
+    [HttpPost("{groupId}")]
         public async Task<IActionResult> GetGroup(int groupId)
         {
             var group = await _groupService.GetGroupByIdAsync(groupId);
@@ -96,7 +97,7 @@ namespace GIDataBackend.Controllers
             return Ok(group);
         }
 
-        [HttpGet("user/{userId}/reports")]
+    [HttpPost("user/{userId}/reports")]
         public async Task<IActionResult> GetReportsForUser(int userId)
         {
             var reports = await _groupService.GetReportsForUserAsync(userId);

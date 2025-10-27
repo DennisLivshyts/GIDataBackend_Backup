@@ -138,9 +138,10 @@ namespace GIDataBackend.Controllers
             return candidate;
         }
 
-        [HttpGet("serve-video")]
-        public async Task<IActionResult> ServeVideo([FromQuery] string path)
+    [HttpPost("serve-video")]
+        public async Task<IActionResult> ServeVideo([FromBody] GIDataBackend.DTOs.ServeVideoRequest request)
         {
+            string path = request?.Path ?? string.Empty;
             try
             {
                 _logger.LogInformation("ServeVideo called with path: {Path}", path);
@@ -216,7 +217,7 @@ namespace GIDataBackend.Controllers
         }
 
         // GET: api/media/images/{procedureId}
-        [HttpGet("images/{procedureId}")]
+    [HttpPost("images/{procedureId}")]
         public async Task<IActionResult> GetImagesForProcedure(int procedureId)
         {
             try
@@ -307,7 +308,7 @@ namespace GIDataBackend.Controllers
         /// <summary>
         /// Get a specific image file for a procedure
         /// </summary>
-        [HttpGet("image/{procedureId}/{fileName}")]
+    [HttpPost("image/{procedureId}/{fileName}")]
         public async Task<IActionResult> GetImage(int procedureId, string fileName)
         {
             try
@@ -410,9 +411,10 @@ namespace GIDataBackend.Controllers
 
         // audit inside GetImage success path: we already have return File(bytes,...). To avoid duplicating code, insert audit before that return above.
 
-        [HttpGet("image/legacy")]
-        public IActionResult GetImageLegacy([FromQuery] string filePath)
+    [HttpPost("image/legacy")]
+        public IActionResult GetImageLegacy([FromBody] GIDataBackend.DTOs.GetImageLegacyRequest request)
         {
+            var filePath = request?.FilePath ?? string.Empty;
             if (string.IsNullOrWhiteSpace(filePath))
             {
                 return BadRequest("filePath is required");
@@ -484,7 +486,7 @@ namespace GIDataBackend.Controllers
             return File(bytes, contentType);
         }
         // GET: api/media/pdfs/{procedureId}
-        [HttpGet("pdfs/{procedureId}")]
+    [HttpPost("pdfs/{procedureId}")]
         public async Task<IActionResult> GetPdfsForProcedure(int procedureId)
         {
             try
@@ -573,7 +575,7 @@ namespace GIDataBackend.Controllers
 
         // GET: api/media/pdf/{procedureId}/{fileName}
         // Use a catch-all for fileName to allow dots and slashes if necessary
-        [HttpGet("pdf/{procedureId}/{*fileName}")]
+    [HttpPost("pdf/{procedureId}/{*fileName}")]
         public async Task<IActionResult> GetPdf(int procedureId, string fileName)
         {
             try
@@ -696,7 +698,7 @@ namespace GIDataBackend.Controllers
             }
         }
 
-        [HttpGet("video/{**filePath}")]
+    [HttpPost("video/{**filePath}")]
         public IActionResult GetVideoLegacy(string filePath)
         {
             try
@@ -759,9 +761,11 @@ namespace GIDataBackend.Controllers
         /// GET: api/media/pdf-by-path?procedureId={id}&path={encodedDbPath}
         /// Stream a PDF by passing the DB/UNC path (encoded). This supports DB rows that store full UNC paths.
         /// </summary>
-    [HttpGet("pdf-by-path")]
-    public async Task<IActionResult> GetPdfByPath([FromQuery] int procedureId, [FromQuery] string path)
+    [HttpPost("pdf-by-path")]
+    public async Task<IActionResult> GetPdfByPath([FromBody] GIDataBackend.DTOs.PdfByPathRequest request)
         {
+            var procedureId = request?.ProcedureId ?? 0;
+            var path = request?.Path ?? string.Empty;
             try
             {
                 if (string.IsNullOrWhiteSpace(path)) return BadRequest("path is required");
@@ -826,7 +830,7 @@ namespace GIDataBackend.Controllers
             }
         }
 
-        [HttpGet("health")]
+    [HttpPost("health")]
         public IActionResult Health()
         {
             try
@@ -922,14 +926,15 @@ namespace GIDataBackend.Controllers
         /// GET: api/media/debug-resolve?procedureId=472010
         /// or GET: api/media/debug-resolve?path={encodedDbPath}
         /// </summary>
-        [HttpGet("debug-resolve")]
-    public async Task<IActionResult> DebugResolve([FromQuery] int? procedureId, [FromQuery] string? path = null)
+    [HttpPost("debug-resolve")]
+    public async Task<IActionResult> DebugResolve([FromBody] GIDataBackend.DTOs.DebugResolveRequest request)
         {
             try
             {
-        string? dbPath = path;
+        string? dbPath = request?.Path;
         object? reportInfo = null;
 
+                var procedureId = request?.ProcedureId;
                 if (procedureId.HasValue)
                 {
                     var report = await _giDataService.GetReportByIdAsync(procedureId.Value);

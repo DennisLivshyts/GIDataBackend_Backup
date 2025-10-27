@@ -6,7 +6,7 @@ namespace GIDataBackend.Controllers
     [Route("api/[controller]")]
     public class TestMediaController : ControllerBase
     {
-        [HttpGet("debug-report/{id}")]
+    [HttpPost("debug-report/{id}")]
         public IActionResult DebugReport(int id)
         {
             // This will help us debug what values are actually in the database
@@ -19,7 +19,7 @@ namespace GIDataBackend.Controllers
             });
         }
 
-        [HttpGet("test-file-access")]
+    [HttpPost("test-file-access")]
         public IActionResult TestFileAccess()
         {
             try
